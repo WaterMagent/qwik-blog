@@ -1,4 +1,5 @@
 import { getStore, type Store } from "@netlify/blobs";
+import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import {
   MAX_COMMENT_LENGTH,
   MAX_REPLY_DEPTH,
@@ -51,6 +52,187 @@ interface NodeModules {
 const DEFAULT_DATA_FILE = "data/comments.json";
 const BLOB_STORE_NAME = "riemuli-comments";
 const BLOB_KEY = "comments";
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+interface NeonCommentRow {
+  id: string;
+  target_type: CommentTargetType;
+  target_id: string;
+  parent_id: string | null;
+  author_github_id: string | number;
+  author_login: string;
+  author_avatar_url: string;
+  author_profile_url: string;
+  body: string;
+  created_at: string | Date;
+}
+
+interface NeonClient {
+  sql: NeonQueryFunction<false, false>;
+  ready?: Promise<void>;
+}
+
+const neonClients = new Map<string, NeonClient>();
+
+function getDatabaseUrl(env: RuntimeEnv) {
+  return (
+    env.get("DATABASE_URL")?.trim() ||
+    env.get("NEON_DATABASE_URL")?.trim() ||
+    env.get("NETLIFY_DATABASE_URL")?.trim() ||
+    ""
+  );
+}
+
+function getNeonClient(url: string) {
+  let client = neonClients.get(url);
+  if (!client) {
+    client = { sql: neon(url) };
+    neonClients.set(url, client);
+  }
+  return client;
+}
+
+async function ensureNeonSchema(client: NeonClient) {
+  if (!client.ready) {
+    client.ready = (async () => {
+      await client.sql.query(
+        `CREATE TABLE IF NOT EXISTS comments (
+          id uuid PRIMARY KEY,
+          target_type text NOT NULL,
+          target_id text NOT NULL,
+          parent_id uuid REFERENCES comments(id) ON DELETE CASCADE,
+          author_github_id bigint NOT NULL,
+          author_login text NOT NULL,
+          author_avatar_url text NOT NULL,
+          author_profile_url text NOT NULL,
+          body text NOT NULL,
+          created_at timestamptz NOT NULL DEFAULT now()
+        )`,
+      );
+      await client.sql.query(
+        `CREATE INDEX IF NOT EXISTS comments_target_idx
+         ON comments (target_type, target_id, created_at)`,
+      );
+    })().catch((error) => {
+      client.ready = undefined;
+      throw error;
+    });
+  }
+  await client.ready;
+}
+
+function mapNeonRow(row: NeonCommentRow): CommentEntry {
+  const createdAt =
+    row.created_at instanceof Date
+      ? row.created_at.toISOString()
+      : new Date(row.created_at).toISOString();
+  return {
+    id: row.id,
+    targetType: row.target_type,
+    targetId: row.target_id,
+    parentId: row.parent_id ?? null,
+    author: {
+      githubId: Number(row.author_github_id),
+      login: row.author_login,
+      avatarUrl: row.author_avatar_url,
+      profileUrl: row.author_profile_url,
+    },
+    body: row.body,
+    createdAt,
+  };
+}
+
+async function listNeonComments(
+  client: NeonClient,
+  targetType: CommentTargetType,
+  targetId: string,
+) {
+  await ensureNeonSchema(client);
+  const rows = (await client.sql.query(
+    `SELECT id, target_type, target_id, parent_id, author_github_id,
+            author_login, author_avatar_url, author_profile_url, body, created_at
+     FROM comments
+     WHERE target_type = $1 AND target_id = $2
+     ORDER BY created_at ASC, id ASC`,
+    [targetType, targetId],
+  )) as NeonCommentRow[];
+  return rows.map(mapNeonRow);
+}
+
+async function createNeonComment(
+  client: NeonClient,
+  input: CreateCommentInput,
+  user: GitHubUser,
+  targetId: string,
+  body: string,
+) {
+  await ensureNeonSchema(client);
+  const parentId = input.parentId?.trim() || null;
+  let resolvedParentId: string | null = null;
+
+  if (parentId) {
+    if (!UUID_PATTERN.test(parentId)) {
+      throw new CommentError(400, "要回复的留言不存在");
+    }
+    const chain = (await client.sql.query(
+      `WITH RECURSIVE chain AS (
+         SELECT id, parent_id, target_type, target_id, 1 AS depth
+         FROM comments
+         WHERE id = $1
+         UNION ALL
+         SELECT c.id, c.parent_id, c.target_type, c.target_id, chain.depth + 1
+         FROM comments c
+         JOIN chain ON c.id = chain.parent_id
+       )
+       SELECT id, target_type, target_id, depth
+       FROM chain
+       ORDER BY depth ASC`,
+      [parentId],
+    )) as Array<{
+      id: string;
+      target_type: string;
+      target_id: string;
+      depth: number;
+    }>;
+    const parent = chain[0];
+    if (
+      !parent ||
+      parent.target_type !== input.targetType ||
+      parent.target_id !== targetId
+    ) {
+      throw new CommentError(400, "要回复的留言不存在");
+    }
+    const depth = Number(chain[chain.length - 1].depth);
+    if (depth >= MAX_REPLY_DEPTH) {
+      throw new CommentError(400, "回复层级过深，请回复更靠前的留言");
+    }
+    resolvedParentId = parent.id;
+  }
+
+  const id = crypto.randomUUID();
+  const rows = (await client.sql.query(
+    `INSERT INTO comments (
+       id, target_type, target_id, parent_id, author_github_id,
+       author_login, author_avatar_url, author_profile_url, body
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     RETURNING id, target_type, target_id, parent_id, author_github_id,
+               author_login, author_avatar_url, author_profile_url, body, created_at`,
+    [
+      id,
+      input.targetType,
+      targetId,
+      resolvedParentId,
+      user.id,
+      user.login,
+      user.avatarUrl,
+      user.profileUrl,
+      body,
+    ],
+  )) as NeonCommentRow[];
+  return mapNeonRow(rows[0]);
+}
 
 const shared = globalThis as typeof globalThis & {
   __riemuliCommentsQueue?: Promise<void>;
@@ -271,6 +453,12 @@ export async function listComments(
   env: RuntimeEnv,
 ): Promise<CommentEntry[]> {
   const targetId = resolveTargetId(targetType, rawTargetId);
+  const databaseUrl = getDatabaseUrl(env);
+  if (databaseUrl) {
+    const client = getNeonClient(databaseUrl);
+    return listNeonComments(client, targetType, targetId);
+  }
+
   const matches = (entry: CommentEntry) =>
     entry.targetType === targetType && entry.targetId === targetId;
 
@@ -297,6 +485,11 @@ export async function createComment(
 ): Promise<CommentEntry> {
   const body = sanitizeBody(input.body);
   const targetId = resolveTargetId(input.targetType, input.targetId);
+  const databaseUrl = getDatabaseUrl(env);
+  if (databaseUrl) {
+    const client = getNeonClient(databaseUrl);
+    return createNeonComment(client, input, user, targetId, body);
+  }
 
   if (useNetlifyBlobs(env)) {
     const store = getStore({

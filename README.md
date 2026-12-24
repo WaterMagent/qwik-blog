@@ -109,7 +109,7 @@ bun run music:sync
 1. 在 GitHub 的 Settings -> Developer settings -> OAuth Apps 中新建一个 OAuth App。
 2. Homepage URL 填站点地址，Authorization callback URL 填 `<站点地址>/api/auth/github/callback/`（本地开发为 `http://localhost:5173/api/auth/github/callback/`）。
 3. 复制 `.env.example` 为 `.env` 并填入 `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`，再设置一个随机的 `SESSION_SECRET`（例如 `openssl rand -hex 32` 的输出）。需要时可以用 `GITHUB_REDIRECT_URI` 覆盖回调地址。
-4. 本地开发时留言数据默认保存在 `data/comments.json`（可用 `COMMENTS_DATA_FILE` 指定其他路径，该目录已加入 `.gitignore`）；部署到 Netlify 时会自动改用 Netlify Blobs 存储（store 名为 `riemuli-comments`），不需要额外配置。其他平台上请确保本地文件路径可写并持久化，或改用外部存储。
+4. 留言数据优先使用 Neon Postgres：在本地 `.env` 或 Netlify 环境变量中设置 `DATABASE_URL`（也支持 `NEON_DATABASE_URL`），首次访问会自动创建 `comments` 表。未设置数据库时，本地开发使用 `data/comments.json`（可用 `COMMENTS_DATA_FILE` 指定路径，该目录已加入 `.gitignore`），Netlify 上则回退到 Netlify Blobs（store 名为 `riemuli-comments`）。
 
 相关接口：
 
@@ -140,6 +140,6 @@ bun run build
 
 `dist` 目录中不会生成 `index.html` 属于正常现象：页面由 Netlify Edge Function（`.netlify/edge-functions/entry.netlify-edge`）按需 SSR 渲染，`dist` 只存放静态资源。
 
-在 Netlify 中连接 GitHub 仓库并部署时，请在 Site configuration -> Environment variables 中配置 `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`SESSION_SECRET`（可选 `GITHUB_REDIRECT_URI`），并把 GitHub OAuth App 的 Authorization callback URL 改为 `https://<你的 Netlify 域名>/api/auth/github/callback/`。留言数据在 Netlify 上自动使用 Netlify Blobs，无需本地文件或外部数据库。
+在 Netlify 中连接 GitHub 仓库并部署时，请在 Site configuration -> Environment variables 中配置 `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`SESSION_SECRET`（可选 `GITHUB_REDIRECT_URI`），以及用于存储留言的 Neon 连接串 `DATABASE_URL`（建议把 `GITHUB_CLIENT_SECRET`、`SESSION_SECRET`、`DATABASE_URL` 都标记为 secret）。同时把 GitHub OAuth App 的 Authorization callback URL 改为 `https://<你的 Netlify 域名>/api/auth/github/callback/`。设置 `DATABASE_URL` 后留言存入 Neon；未设置时 Netlify 上会回退使用 Netlify Blobs。
 
 音乐页的每日实时刷新、歌单接口、音频代理、留言与 GitHub OAuth 都依赖服务端 SSR/Edge Functions，不能只使用纯静态托管。
