@@ -1,6 +1,6 @@
 # Riemuli 的数字花园
 
-一个以 **Qwik + Qwik City + Flowbite Qwik** 构建的个人博客，使用 Bun 管理依赖与运行脚本。
+一个以 **Qwik + Qwik City + Flowbite Qwik** 构建的个人博客，界面组件统一使用 Flowbite Qwik 和官方图标库 `flowbite-qwik-icons`，使用 Bun 管理依赖与运行脚本。
 
 ## 功能
 

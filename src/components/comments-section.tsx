@@ -1,10 +1,28 @@
-import { $, component$, useSignal, useVisibleTask$ } from "@builder.io/qwik";
+import {
+  $,
+  component$,
+  useComputed$,
+  useSignal,
+  useVisibleTask$,
+} from "@builder.io/qwik";
 import { useLocation } from "@builder.io/qwik-city";
 import {
+  Alert,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  Heading,
+  Link as FlowbiteLink,
+  Spinner,
+  Textarea,
+} from "flowbite-qwik";
+import {
+  IconExclamationCircleOutline,
   IconGithubSolid,
   IconMessagesOutline,
   IconRefreshOutline,
-} from "~/components/icons";
+} from "flowbite-qwik-icons";
 import {
   flattenCommentTree,
   MAX_COMMENT_LENGTH,
@@ -26,6 +44,11 @@ interface CommentsResponse {
 interface MeResponse {
   user: GitHubUser | null;
 }
+
+const primaryButtonClass =
+  "rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-contrast)] transition hover:bg-[var(--accent)] hover:opacity-90 focus:ring-[var(--accent)] dark:bg-[var(--accent)] dark:hover:bg-[var(--accent)] dark:focus:ring-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50";
+const subtleButtonClass =
+  "rounded-lg border border-[var(--border)] bg-transparent px-3 py-1.5 text-xs text-[var(--muted)] transition hover:border-[var(--border-strong)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)] dark:border-[var(--border)] dark:bg-transparent dark:text-[var(--muted)] dark:hover:bg-[var(--surface-soft)] dark:hover:text-[var(--text)]";
 
 function formatCommentTime(value: string) {
   const date = new Date(value);
@@ -60,6 +83,7 @@ export const CommentsSection = component$<CommentsSectionProps>(
     const replyToId = useSignal<string | null>(null);
     const replyBody = useSignal("");
 
+    const flatComments = useComputed$(() => flattenCommentTree(comments.value));
     const isGuestbook = targetType === "guestbook";
     const targetQuery = `targetType=${encodeURIComponent(targetType)}&targetId=${encodeURIComponent(targetId)}`;
     const loginHref = `/api/auth/github/login/?redirect=${encodeURIComponent(location.url.pathname + location.url.search)}`;
@@ -182,7 +206,6 @@ export const CommentsSection = component$<CommentsSectionProps>(
       }
     });
 
-    const flatComments = flattenCommentTree(comments.value);
     const heading = isGuestbook ? "全部留言" : "评论";
     const eyebrow = isGuestbook ? "Guestbook" : "Discussion";
 
@@ -193,99 +216,117 @@ export const CommentsSection = component$<CommentsSectionProps>(
       >
         <div class="mb-6 flex items-end justify-between gap-4">
           <div>
-            <p class="mb-1 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">
-              {eyebrow}
-            </p>
-            <h2
+            <Badge
+              tag="span"
+              size="xs"
+              type="purple"
+              content={eyebrow}
+              class="mb-1 bg-transparent px-0 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)] dark:bg-transparent dark:text-[var(--accent)]"
+            />
+            <Heading
               id="comments-title"
+              tag="h2"
               class="text-2xl font-bold text-[var(--text)]"
             >
               {heading}
-            </h2>
+            </Heading>
           </div>
-          <span class="text-xs text-[var(--subtle)]">
-            {flatComments.length} 条{isGuestbook ? "留言" : "评论"}
-          </span>
+          <Badge
+            tag="span"
+            size="xs"
+            type="default"
+            content={`${flatComments.value.length} 条${isGuestbook ? "留言" : "评论"}`}
+            class="bg-[var(--surface-soft)] text-[var(--subtle)] dark:bg-[var(--surface-soft)] dark:text-[var(--subtle)]"
+          />
         </div>
 
-        <div class="mb-8 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
+        <Card
+          class="mb-8 rounded-2xl border-[var(--border)] bg-[var(--surface)] shadow-none dark:bg-[var(--surface)]"
+          theme={{ content: "gap-0 p-4 sm:p-5" }}
+        >
           {user.value ? (
             <div>
               <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div class="flex min-w-0 items-center gap-3">
-                  <a
+                  <FlowbiteLink
                     href={user.value.profileUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="flex-none"
+                    class="flex-none hover:no-underline"
                     aria-label={`${user.value.login} 的 GitHub 主页`}
                   >
-                    <img
-                      src={user.value.avatarUrl}
+                    <Avatar
+                      img={user.value.avatarUrl}
                       alt={`${user.value.login} 的头像`}
-                      width="36"
-                      height="36"
-                      referrerPolicy="no-referrer"
-                      class="h-9 w-9 rounded-full border border-[var(--border)] object-cover"
+                      size="sm"
+                      rounded
+                      bordered
+                      color="purple"
                     />
-                  </a>
+                  </FlowbiteLink>
                   <div class="min-w-0">
-                    <a
+                    <FlowbiteLink
                       href={user.value.profileUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="block truncate text-sm font-semibold text-[var(--text)] hover:text-[var(--accent-hover)]"
+                      class="block truncate text-sm font-semibold text-[var(--text)] hover:text-[var(--accent-hover)] hover:no-underline"
                     >
                       @{user.value.login}
-                    </a>
+                    </FlowbiteLink>
                     <p class="text-[11px] text-[var(--subtle)]">
                       已通过 GitHub 登录
                     </p>
                   </div>
                 </div>
-                <button
+                <Button
                   type="button"
+                  color="alternative"
+                  size="xs"
+                  class={subtleButtonClass}
                   onClick$={() => logout()}
-                  class="rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text)]"
                 >
                   退出登录
-                </button>
+                </Button>
               </div>
-              <textarea
+              <Textarea
                 rows={3}
-                value={newBody.value}
-                onInput$={(_, element) => {
-                  newBody.value = element.value;
-                }}
+                bind:value={newBody}
                 placeholder={
                   isGuestbook ? "写下想留下的留言…" : "写下你的评论或想法…"
                 }
-                class="w-full resize-y rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3 text-sm leading-6 text-[var(--text)] outline-none placeholder:text-[var(--subtle)] focus:border-[var(--accent)]"
+                class="w-full"
               />
               <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
                 <span class="font-mono text-[11px] text-[var(--subtle)]">
                   {newBody.value.length}/{MAX_COMMENT_LENGTH}
                 </span>
-                <button
+                <Button
                   type="button"
-                  disabled={submitting.value}
+                  color="purple"
+                  size="sm"
+                  loading={submitting.value}
                   onClick$={() => submitComment(null)}
-                  class="rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-contrast)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                  class={primaryButtonClass}
                 >
                   {submitting.value
                     ? "发送中…"
                     : isGuestbook
                       ? "发布留言"
                       : "发表评论"}
-                </button>
+                </Button>
               </div>
             </div>
           ) : (
             <div class="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div class="flex items-start gap-3">
-                <span class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
-                  <IconGithubSolid class="h-5 w-5" />
-                </span>
+                <Avatar
+                  placeholderInitials="G"
+                  size="sm"
+                  rounded
+                  bordered
+                  color="purple"
+                  class="flex-none"
+                />
                 <div>
                   <p class="text-sm font-semibold text-[var(--text)]">
                     使用 GitHub 账号登录
@@ -297,158 +338,181 @@ export const CommentsSection = component$<CommentsSectionProps>(
                   </p>
                 </div>
               </div>
-              <a
+              <Button
+                tag="a"
                 href={loginHref}
-                class="inline-flex flex-none items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-contrast)] transition hover:opacity-90"
+                color="purple"
+                size="sm"
+                prefix={IconGithubSolid}
+                class={`${primaryButtonClass} flex-none`}
               >
-                <IconGithubSolid class="h-4 w-4" />
                 GitHub 登录
-              </a>
+              </Button>
             </div>
           )}
-          {formError.value && (
-            <p class="mt-3 text-xs leading-5 text-rose-400" role="alert">
-              {formError.value}
-            </p>
-          )}
-        </div>
+        </Card>
+
+        {formError.value && (
+          <Alert
+            color="failure"
+            icon={IconExclamationCircleOutline}
+            class="mb-6 rounded-2xl"
+          >
+            {formError.value}
+          </Alert>
+        )}
 
         {loading.value ? (
-          <p class="py-8 text-center text-sm text-[var(--subtle)]">
-            正在加载{isGuestbook ? "留言" : "评论"}…
-          </p>
+          <div class="flex items-center justify-center gap-3 py-8">
+            <Spinner color="purple" size="6" />
+            <span class="text-sm text-[var(--subtle)]">
+              正在加载{isGuestbook ? "留言" : "评论"}…
+            </span>
+          </div>
         ) : loadError.value ? (
-          <div class="flex flex-col items-center gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-6 py-10 text-center">
-            <p class="text-sm text-[var(--muted)]">{loadError.value}</p>
-            <button
-              type="button"
-              onClick$={() => reloadComments()}
-              class="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2 text-xs text-[var(--text)] transition hover:border-[var(--border-strong)]"
-            >
-              <IconRefreshOutline class="h-3.5 w-3.5" />
-              重新加载
-            </button>
-          </div>
-        ) : flatComments.length === 0 ? (
-          <div class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[var(--border)] px-6 py-12 text-center">
-            <IconMessagesOutline class="h-8 w-8 text-[var(--subtle)]" />
-            <p class="text-sm text-[var(--subtle)]">
-              还没有{isGuestbook ? "留言" : "评论"}，来写下第一条吧。
-            </p>
-          </div>
+          <Alert
+            color="failure"
+            icon={IconExclamationCircleOutline}
+            class="rounded-2xl"
+            additionalContent={
+              <Button
+                type="button"
+                color="alternative"
+                size="xs"
+                prefix={IconRefreshOutline}
+                class={`${subtleButtonClass} mx-auto`}
+                onClick$={() => reloadComments()}
+              >
+                重新加载
+              </Button>
+            }
+          >
+            {loadError.value}
+          </Alert>
+        ) : flatComments.value.length === 0 ? (
+          <Card
+            class="rounded-2xl border-dashed border-[var(--border)] bg-[var(--surface)] shadow-none dark:bg-[var(--surface)]"
+            theme={{ content: "px-6 py-12" }}
+          >
+            <div class="flex flex-col items-center gap-3 text-center">
+              <IconMessagesOutline class="h-8 w-8 text-[var(--subtle)]" />
+              <p class="text-sm text-[var(--subtle)]">
+                还没有{isGuestbook ? "留言" : "评论"}，来写下第一条吧。
+              </p>
+            </div>
+          </Card>
         ) : (
           <div class="space-y-4">
-            {flatComments.map(({ comment, depth }) => (
-              <div key={comment.id} class={["min-w-0", depthClass(depth)]}>
-                <article
-                  class={[
-                    "rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5",
-                    depth > 0
-                      ? "border-l-2 border-l-[var(--border-strong)]"
-                      : "",
-                  ]}
-                >
-                  <div class="flex items-start justify-between gap-3">
-                    <div class="flex min-w-0 items-center gap-3">
-                      <a
-                        href={comment.author.profileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="flex-none"
-                        aria-label={`${comment.author.login} 的 GitHub 主页`}
-                      >
-                        <img
-                          src={comment.author.avatarUrl}
-                          alt={`${comment.author.login} 的头像`}
-                          width="40"
-                          height="40"
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          class="h-10 w-10 rounded-full border border-[var(--border)] object-cover"
-                        />
-                      </a>
-                      <div class="min-w-0">
-                        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <a
-                            href={comment.author.profileUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="truncate text-sm font-semibold text-[var(--text)] hover:text-[var(--accent-hover)]"
-                          >
-                            @{comment.author.login}
-                          </a>
-                          <time
-                            dateTime={comment.createdAt}
-                            class="text-[11px] text-[var(--subtle)]"
-                          >
-                            {formatCommentTime(comment.createdAt)}
-                          </time>
-                        </div>
+            {flatComments.value.map(({ comment, depth }) => (
+              <Card
+                key={comment.id}
+                class={[
+                  "min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-none dark:bg-[var(--surface)]",
+                  depthClass(depth),
+                  depth > 0 ? "border-l-2 border-l-[var(--border-strong)]" : "",
+                ]}
+                theme={{ content: "p-4 sm:p-5" }}
+              >
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <FlowbiteLink
+                      href={comment.author.profileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="flex-none hover:no-underline"
+                      aria-label={`${comment.author.login} 的 GitHub 主页`}
+                    >
+                      <Avatar
+                        img={comment.author.avatarUrl}
+                        alt={`${comment.author.login} 的头像`}
+                        size="md"
+                        rounded
+                        bordered
+                        color="purple"
+                      />
+                    </FlowbiteLink>
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <FlowbiteLink
+                          href={comment.author.profileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="truncate text-sm font-semibold text-[var(--text)] hover:text-[var(--accent-hover)] hover:no-underline"
+                        >
+                          @{comment.author.login}
+                        </FlowbiteLink>
+                        <time
+                          dateTime={comment.createdAt}
+                          class="text-[11px] text-[var(--subtle)]"
+                        >
+                          {formatCommentTime(comment.createdAt)}
+                        </time>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick$={() => {
-                        replyToId.value =
-                          replyToId.value === comment.id ? null : comment.id;
-                        replyBody.value = "";
-                        formError.value = "";
-                      }}
-                      class="flex-none rounded-lg px-2.5 py-1 text-xs text-[var(--muted)] transition hover:bg-[var(--surface-soft)] hover:text-[var(--accent-hover)]"
-                    >
-                      {replyToId.value === comment.id ? "取消回复" : "回复"}
-                    </button>
                   </div>
-                  <p class="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-[var(--text)]">
-                    {comment.body}
-                  </p>
+                  <Button
+                    type="button"
+                    color="alternative"
+                    size="xs"
+                    class={`${subtleButtonClass} flex-none`}
+                    onClick$={() => {
+                      replyToId.value =
+                        replyToId.value === comment.id ? null : comment.id;
+                      replyBody.value = "";
+                      formError.value = "";
+                    }}
+                  >
+                    {replyToId.value === comment.id ? "取消回复" : "回复"}
+                  </Button>
+                </div>
+                <p class="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-[var(--text)]">
+                  {comment.body}
+                </p>
 
-                  {replyToId.value === comment.id && (
-                    <div class="mt-4 border-t border-[var(--border)] pt-4">
-                      {user.value ? (
-                        <div>
-                          <p class="mb-2 text-xs text-[var(--subtle)]">
-                            回复 @{comment.author.login}
-                          </p>
-                          <textarea
-                            rows={2}
-                            value={replyBody.value}
-                            onInput$={(_, element) => {
-                              replyBody.value = element.value;
-                            }}
-                            placeholder={`回复 @${comment.author.login}…`}
-                            class="w-full resize-y rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3 text-sm leading-6 text-[var(--text)] outline-none placeholder:text-[var(--subtle)] focus:border-[var(--accent)]"
-                          />
-                          <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
-                            <span class="font-mono text-[11px] text-[var(--subtle)]">
-                              {replyBody.value.length}/{MAX_COMMENT_LENGTH}
-                            </span>
-                            <button
-                              type="button"
-                              disabled={submitting.value}
-                              onClick$={() => submitComment(comment.id)}
-                              class="rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-contrast)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                              {submitting.value ? "发送中…" : "发送回复"}
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <p class="text-xs leading-6 text-[var(--muted)]">
-                          请先{" "}
-                          <a
-                            href={loginHref}
-                            class="font-semibold text-[var(--accent-hover)]"
-                          >
-                            使用 GitHub 登录
-                          </a>{" "}
-                          后再回复这条留言。
+                {replyToId.value === comment.id && (
+                  <div class="mt-4 border-t border-[var(--border)] pt-4">
+                    {user.value ? (
+                      <div>
+                        <p class="mb-2 text-xs text-[var(--subtle)]">
+                          回复 @{comment.author.login}
                         </p>
-                      )}
-                    </div>
-                  )}
-                </article>
-              </div>
+                        <Textarea
+                          rows={2}
+                          bind:value={replyBody}
+                          placeholder={`回复 @${comment.author.login}…`}
+                          class="w-full"
+                        />
+                        <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+                          <span class="font-mono text-[11px] text-[var(--subtle)]">
+                            {replyBody.value.length}/{MAX_COMMENT_LENGTH}
+                          </span>
+                          <Button
+                            type="button"
+                            color="purple"
+                            size="sm"
+                            loading={submitting.value}
+                            onClick$={() => submitComment(comment.id)}
+                            class={primaryButtonClass}
+                          >
+                            {submitting.value ? "发送中…" : "发送回复"}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p class="text-xs leading-6 text-[var(--muted)]">
+                        请先{" "}
+                        <FlowbiteLink
+                          href={loginHref}
+                          class="font-semibold text-[var(--accent-hover)]"
+                        >
+                          使用 GitHub 登录
+                        </FlowbiteLink>{" "}
+                        后再回复这条留言。
+                      </p>
+                    )}
+                  </div>
+                )}
+              </Card>
             ))}
           </div>
         )}

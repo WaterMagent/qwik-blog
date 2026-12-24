@@ -1,7 +1,7 @@
-import { component$, useSignal } from "@builder.io/qwik";
+import { $, component$, useComputed$, useSignal } from "@builder.io/qwik";
 import { useLocation, type DocumentHead } from "@builder.io/qwik-city";
-import { Input } from "flowbite-qwik";
-import { IconBookOpenOutline, IconSearchOutline } from "~/components/icons";
+import { Badge, Button, Card, Heading, Input } from "flowbite-qwik";
+import { IconBookOpenOutline, IconSearchOutline } from "flowbite-qwik-icons";
 import { PageHeader } from "~/components/page-header";
 import { PostCard } from "~/components/post-card";
 import { postSummaries, tags } from "~/lib/posts";
@@ -14,14 +14,29 @@ export default component$(() => {
     initialTag && tags.includes(initialTag) ? initialTag : "全部",
   );
 
-  const keyword = query.value.trim().toLocaleLowerCase("zh-CN");
-  const filtered = postSummaries.filter((post) => {
-    const matchesTag =
-      activeTag.value === "全部" || post.tags.includes(activeTag.value);
-    const haystack = [post.title, post.description, post.category, ...post.tags]
-      .join(" ")
-      .toLocaleLowerCase("zh-CN");
-    return matchesTag && (!keyword || haystack.includes(keyword));
+  const keyword = useComputed$(() =>
+    query.value.trim().toLocaleLowerCase("zh-CN"),
+  );
+  const filtered = useComputed$(() => {
+    const needle = keyword.value;
+    return postSummaries.filter((post) => {
+      const matchesTag =
+        activeTag.value === "全部" || post.tags.includes(activeTag.value);
+      const haystack = [
+        post.title,
+        post.description,
+        post.category,
+        ...post.tags,
+      ]
+        .join(" ")
+        .toLocaleLowerCase("zh-CN");
+      return matchesTag && (!needle || haystack.includes(needle));
+    });
+  });
+
+  const clearFilters = $(() => {
+    query.value = "";
+    activeTag.value = "全部";
   });
 
   return (
@@ -32,7 +47,10 @@ export default component$(() => {
         description="技术实践、阅读笔记与生活片段。可以按标题、摘要或标签搜索，也可以选择一个主题慢慢阅读。"
       />
 
-      <div class="mb-8 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
+      <Card
+        class="mb-8 rounded-2xl border-[var(--border)] bg-[var(--surface)] shadow-none dark:bg-[var(--surface)]"
+        theme={{ content: "gap-0 p-4 sm:p-5" }}
+      >
         <div class="relative">
           <Input
             type="search"
@@ -45,72 +63,83 @@ export default component$(() => {
         </div>
         <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-4">
           {["全部", ...tags].map((tag) => (
-            <button
+            <Button
               key={tag}
               type="button"
+              size="xs"
+              color={activeTag.value === tag ? "purple" : "alternative"}
+              pill
+              class={
+                activeTag.value === tag
+                  ? "bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[var(--accent)] dark:bg-[var(--accent)]"
+                  : "bg-[var(--surface-soft)] text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)] dark:bg-[var(--surface-soft)]"
+              }
               onClick$={() => (activeTag.value = tag)}
               aria-pressed={activeTag.value === tag}
-              class={[
-                "rounded-lg px-3 py-1.5 text-xs font-medium transition",
-                activeTag.value === tag
-                  ? "bg-[var(--accent)] text-[var(--accent-contrast)]"
-                  : "bg-[var(--surface-soft)] text-[var(--muted)] hover:text-[var(--text)]",
-              ]}
             >
               {tag === "全部" ? tag : `# ${tag}`}
-            </button>
+            </Button>
           ))}
         </div>
-      </div>
+      </Card>
 
       <div class="mb-5 flex items-center justify-between text-xs text-[var(--subtle)]">
         <span>
           找到{" "}
-          <strong class="font-mono text-sm text-[var(--accent-hover)]">
-            {filtered.length}
-          </strong>{" "}
+          <Badge
+            tag="span"
+            type="purple"
+            size="xs"
+            content={String(filtered.value.length)}
+            class="bg-[var(--accent-soft)] font-mono text-sm text-[var(--accent-hover)] dark:bg-[var(--accent-soft)] dark:text-[var(--accent-hover)]"
+          />{" "}
           篇文章
         </span>
         {(query.value || activeTag.value !== "全部") && (
-          <button
+          <Button
             type="button"
-            class="font-medium text-[var(--muted)] hover:text-[var(--accent-hover)]"
-            onClick$={() => {
-              query.value = "";
-              activeTag.value = "全部";
-            }}
+            color="alternative"
+            size="xs"
+            class="border-0 bg-transparent text-[var(--muted)] hover:bg-transparent hover:text-[var(--accent-hover)] dark:border-0 dark:bg-transparent"
+            onClick$={() => clearFilters()}
           >
             清除筛选
-          </button>
+          </Button>
         )}
       </div>
 
-      {filtered.length ? (
+      {filtered.value.length ? (
         <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((post, index) => (
+          {filtered.value.map((post, index) => (
             <PostCard key={post.slug} post={post} index={index} />
           ))}
         </div>
       ) : (
-        <div class="flex min-h-72 flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface)] px-6 text-center">
-          <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--surface-soft)] text-[var(--subtle)]">
-            <IconBookOpenOutline class="h-7 w-7" />
+        <Card
+          class="rounded-2xl border-dashed border-[var(--border-strong)] bg-[var(--surface)] shadow-none dark:bg-[var(--surface)]"
+          theme={{ content: "px-6 py-14" }}
+        >
+          <div class="flex flex-col items-center text-center">
+            <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--surface-soft)] text-[var(--subtle)]">
+              <IconBookOpenOutline class="h-7 w-7" />
+            </div>
+            <Heading tag="h2" class="text-lg font-bold text-[var(--text)]">
+              没有找到相关文章
+            </Heading>
+            <p class="mt-2 text-sm text-[var(--muted)]">
+              试试其他关键词，或者清除当前筛选。
+            </p>
+            <Button
+              type="button"
+              color="purple"
+              size="sm"
+              class="mt-5 bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[var(--accent)] dark:bg-[var(--accent)]"
+              onClick$={() => clearFilters()}
+            >
+              查看全部文章
+            </Button>
           </div>
-          <h2 class="text-lg font-bold text-[var(--text)]">没有找到相关文章</h2>
-          <p class="mt-2 text-sm text-[var(--muted)]">
-            试试其他关键词，或者清除当前筛选。
-          </p>
-          <button
-            type="button"
-            class="mt-5 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-contrast)]"
-            onClick$={() => {
-              query.value = "";
-              activeTag.value = "全部";
-            }}
-          >
-            查看全部文章
-          </button>
-        </div>
+        </Card>
       )}
     </div>
   );

@@ -14,17 +14,27 @@ import {
 } from "@builder.io/qwik";
 import { Link } from "@builder.io/qwik-city";
 import {
+  Alert,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  Heading,
+  Link as FlowbiteLink,
+  Range,
+  Spinner,
+} from "flowbite-qwik";
+import {
+  IconArrowUpRightFromSquareOutline,
+  IconChevronLeftSolid,
+  IconChevronRightSolid,
   IconCloseOutline,
-  IconExternalLinkOutline,
   IconListMusicOutline,
-  IconMusicOutline,
-  IconNextOutline,
   IconPauseSolid,
   IconPlaySolid,
-  IconPreviousOutline,
   IconRefreshOutline,
-  IconVolumeOutline,
-} from "~/components/icons";
+  IconVolumeUpOutline,
+} from "flowbite-qwik-icons";
 import {
   formatAudioTime,
   getTrackPageUrl,
@@ -52,6 +62,9 @@ export interface MusicPlayerContext {
 export const MusicPlayerContextId = createContextId<MusicPlayerContext>(
   "riemuli-music-player",
 );
+
+const iconButtonClass =
+  "rounded-lg border border-[var(--border)] bg-transparent text-[var(--subtle)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)] dark:border-[var(--border)] dark:bg-transparent dark:text-[var(--subtle)] dark:hover:bg-[var(--surface-soft)] dark:hover:text-[var(--text)]";
 
 export const MusicPlayerProvider = component$(() => {
   const playlist = useSignal<MusicPlaylistData>();
@@ -219,9 +232,13 @@ const FloatingMusicPlayer = component$(() => {
   const lyricMode = useSignal<LyricFormat>("yrc");
   const lyricRequest = useSignal(0);
   const lyricsRef = useSignal<HTMLElement>();
+  const seekValue = useSignal("0");
+  const volumeValue = useSignal(String(player.volume.value));
 
-  const currentTrack = player.playlist.value?.tracks.find(
-    (track) => track.id === player.currentId.value,
+  const currentTrack = useComputed$(() =>
+    player.playlist.value?.tracks.find(
+      (track) => track.id === player.currentId.value,
+    ),
   );
 
   const loadLyrics = $(async (id: number) => {
@@ -248,6 +265,40 @@ const FloatingMusicPlayer = component$(() => {
   useVisibleTask$(({ track }) => {
     const id = track(() => player.currentId.value);
     if (id) void loadLyrics(id);
+  });
+
+  useTask$(({ track }) => {
+    const time = track(() => player.currentTime.value);
+    const current = Number(seekValue.value);
+    if (!Number.isFinite(current) || Math.abs(current - time) > 0.05) {
+      seekValue.value = String(Math.round(time * 10) / 10);
+    }
+  });
+
+  useTask$(({ track }) => {
+    const value = Number(track(() => seekValue.value));
+    if (!Number.isFinite(value)) return;
+    if (Math.abs(value - player.currentTime.value) > 0.05) {
+      player.currentTime.value = value;
+      if (player.audioRef.value) player.audioRef.value.currentTime = value;
+    }
+  });
+
+  useTask$(({ track }) => {
+    const volume = track(() => player.volume.value);
+    const current = Number(volumeValue.value);
+    if (!Number.isFinite(current) || Math.abs(current - volume) > 0.001) {
+      volumeValue.value = String(volume);
+    }
+  });
+
+  useTask$(({ track }) => {
+    const value = Number(track(() => volumeValue.value));
+    if (!Number.isFinite(value)) return;
+    if (Math.abs(value - player.volume.value) > 0.001) {
+      player.volume.value = value;
+      if (player.audioRef.value) player.audioRef.value.volume = value;
+    }
   });
 
   const hasLyrics = useComputed$(() => {
@@ -309,49 +360,56 @@ const FloatingMusicPlayer = component$(() => {
   });
 
   const duration =
-    player.duration.value || (currentTrack?.duration ?? 0) / 1000;
+    player.duration.value || (currentTrack.value?.duration ?? 0) / 1000;
   const milliseconds = player.currentTime.value * 1000;
 
   if (!player.expanded.value) {
     return (
-      <div
+      <Card
         id="global-player-collapsed"
-        class="fixed bottom-3 right-3 z-[60] flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)]/95 p-2 shadow-2xl shadow-black/30 backdrop-blur-xl sm:bottom-5 sm:right-5"
+        class="fixed bottom-3 right-3 z-[60] max-w-[calc(100vw-1.5rem)] flex-row items-center gap-2 rounded-2xl border-[var(--border)] bg-[var(--surface-raised)]/95 shadow-2xl shadow-black/30 backdrop-blur-xl dark:bg-[var(--surface-raised)]/95 sm:bottom-5 sm:right-5"
+        theme={{ content: "gap-0 p-2" }}
       >
-        <button
+        <Button
           id="global-player-open"
           type="button"
-          class="flex min-w-0 items-center gap-2.5 rounded-xl p-1 text-left"
+          color="alternative"
+          class="flex min-w-0 items-center gap-2.5 rounded-xl border-0 bg-transparent p-1 text-left shadow-none hover:bg-transparent dark:border-0 dark:bg-transparent dark:hover:bg-transparent"
           onClick$={() => (player.expanded.value = true)}
           aria-label="展开音乐播放器"
         >
-          {currentTrack ? (
-            <img
-              src={currentTrack.cover || player.playlist.value?.cover}
+          {currentTrack.value ? (
+            <Avatar
+              img={currentTrack.value.cover || player.playlist.value?.cover}
               alt=""
-              width="40"
-              height="40"
-              class="h-10 w-10 rounded-xl object-cover"
+              size="md"
+              rounded
             />
           ) : (
-            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
-              <IconMusicOutline class="h-5 w-5" />
-            </span>
+            <Avatar
+              placeholderInitials="♪"
+              size="md"
+              rounded
+              class="flex-none"
+            />
           )}
           <span class="hidden min-w-0 min-[360px]:block">
             <span class="block max-w-36 truncate text-xs font-semibold text-[var(--text)]">
-              {currentTrack?.name ?? "音乐播放器"}
+              {currentTrack.value?.name ?? "音乐播放器"}
             </span>
             <span class="mt-0.5 block max-w-36 truncate text-[10px] text-[var(--subtle)]">
-              {currentTrack?.artists ?? "歌单加载中…"}
+              {currentTrack.value?.artists ?? "歌单加载中…"}
             </span>
           </span>
-        </button>
-        <button
+        </Button>
+        <Button
           id="global-player-toggle"
           type="button"
-          disabled={!currentTrack}
-          class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] disabled:opacity-40"
+          color="purple"
+          pill
+          size="md"
+          disabled={!currentTrack.value}
+          class="flex h-10 w-10 flex-none items-center justify-center p-0"
           onClick$={() => player.togglePlay()}
           aria-label={player.isPlaying.value ? "暂停" : "播放"}
         >
@@ -360,66 +418,88 @@ const FloatingMusicPlayer = component$(() => {
           ) : (
             <IconPlaySolid class="ml-0.5 h-5 w-5" />
           )}
-        </button>
-      </div>
+        </Button>
+      </Card>
     );
   }
 
   return (
-    <section
+    <Card
       id="global-music-player"
-      class="fixed bottom-3 left-3 right-3 z-[60] flex max-h-[82vh] flex-col overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface-raised)]/95 shadow-2xl shadow-black/40 backdrop-blur-2xl sm:bottom-5 sm:left-auto sm:right-5 sm:w-[410px]"
+      class="fixed bottom-3 left-3 right-3 z-[60] max-h-[82vh] overflow-hidden rounded-3xl border-[var(--border)] bg-[var(--surface-raised)]/95 shadow-2xl shadow-black/40 backdrop-blur-2xl dark:bg-[var(--surface-raised)]/95 sm:bottom-5 sm:left-auto sm:right-5 sm:w-[410px]"
+      theme={{ content: "flex gap-0 p-0" }}
       aria-label="全站音乐播放器"
     >
       <div class="flex items-center gap-3 border-b border-[var(--border)] p-4">
-        {currentTrack ? (
-          <img
-            src={currentTrack.cover || player.playlist.value?.cover}
-            alt={currentTrack.album}
-            width="48"
-            height="48"
-            class="h-12 w-12 flex-none rounded-xl object-cover"
+        {currentTrack.value ? (
+          <Avatar
+            img={
+              <img
+                src={currentTrack.value.cover || player.playlist.value?.cover}
+                alt={currentTrack.value.album}
+                width="48"
+                height="48"
+                class="h-12 w-12 flex-none rounded-xl object-cover"
+              />
+            }
+            size="md"
+            rounded
+            class="flex-none"
           />
         ) : (
-          <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
-            <IconMusicOutline class="h-6 w-6" />
-          </span>
+          <Avatar placeholderInitials="♪" size="md" rounded class="flex-none" />
         )}
         <div class="min-w-0 flex-1">
-          <p class="mb-1 text-[9px] font-bold uppercase tracking-[0.18em] text-[var(--accent)]">
-            {player.isBuffering.value
-              ? "Buffering"
-              : player.isPlaying.value
-                ? "Now playing"
-                : "Music player"}
-          </p>
-          <p class="truncate text-sm font-semibold text-[var(--text)]">
-            {currentTrack?.name ?? "正在加载歌单"}
-          </p>
+          <Badge
+            tag="span"
+            type="default"
+            size="xs"
+            content={
+              player.isBuffering.value
+                ? "Buffering"
+                : player.isPlaying.value
+                  ? "Now playing"
+                  : "Music player"
+            }
+            class="mb-1 bg-transparent px-0 text-[9px] font-bold uppercase tracking-[0.18em] text-[var(--accent)] dark:bg-transparent dark:text-[var(--accent)]"
+          />
+          <Heading
+            tag="h3"
+            class="truncate text-sm font-semibold text-[var(--text)]"
+          >
+            {currentTrack.value?.name ?? "正在加载歌单"}
+          </Heading>
           <p class="mt-0.5 truncate text-[11px] text-[var(--muted)]">
-            {currentTrack?.artists ?? "请稍候"}
+            {currentTrack.value?.artists ?? "请稍候"}
           </p>
         </div>
-        {currentTrack && (
-          <a
-            href={getTrackPageUrl(currentTrack.id)}
+        {currentTrack.value && (
+          <Button
+            tag="a"
+            href={getTrackPageUrl(currentTrack.value.id)}
             target="_blank"
             rel="noopener noreferrer"
-            class="rounded-lg p-2 text-[var(--subtle)] hover:text-[var(--accent-hover)]"
+            color="alternative"
+            square
+            size="sm"
+            class={iconButtonClass}
             aria-label="在网易云打开当前歌曲"
           >
-            <IconExternalLinkOutline class="h-4 w-4" />
-          </a>
+            <IconArrowUpRightFromSquareOutline class="h-4 w-4" />
+          </Button>
         )}
-        <button
+        <Button
           id="global-player-close"
           type="button"
-          class="rounded-lg p-2 text-[var(--subtle)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)]"
+          color="alternative"
+          square
+          size="sm"
+          class={iconButtonClass}
           onClick$={() => (player.expanded.value = false)}
           aria-label="收起播放器"
         >
           <IconCloseOutline class="h-4 w-4" />
-        </button>
+        </Button>
       </div>
 
       <div
@@ -428,53 +508,53 @@ const FloatingMusicPlayer = component$(() => {
           hasLyrics.value ? "grid-cols-2" : "grid-cols-1",
         ]}
       >
-        <button
+        <Button
           type="button"
+          color={activeTab.value === "player" ? "purple" : "alternative"}
+          size="xs"
+          class="rounded-xl py-2 text-xs"
           onClick$={() => (activeTab.value = "player")}
           aria-pressed={activeTab.value === "player"}
-          class={[
-            "rounded-xl py-2 text-xs font-medium transition",
-            activeTab.value === "player"
-              ? "bg-[var(--accent-soft)] text-[var(--accent-hover)]"
-              : "text-[var(--muted)] hover:text-[var(--text)]",
-          ]}
         >
           播放器
-        </button>
+        </Button>
         {hasLyrics.value && (
-          <button
+          <Button
             id="player-tab-lyrics"
             type="button"
+            color={activeTab.value === "lyrics" ? "purple" : "alternative"}
+            size="xs"
+            class="rounded-xl py-2 text-xs"
             onClick$={() => (activeTab.value = "lyrics")}
             aria-pressed={activeTab.value === "lyrics"}
-            class={[
-              "rounded-xl py-2 text-xs font-medium transition",
-              activeTab.value === "lyrics"
-                ? "bg-[var(--accent-soft)] text-[var(--accent-hover)]"
-                : "text-[var(--muted)] hover:text-[var(--text)]",
-            ]}
           >
             歌词
-          </button>
+          </Button>
         )}
       </div>
 
       {activeTab.value === "player" || !hasLyrics.value ? (
         <div class="overflow-y-auto p-4">
           <div class="mb-3 flex items-center justify-center gap-6">
-            <button
+            <Button
               type="button"
-              class="rounded-full p-2 text-[var(--muted)] hover:text-[var(--text)]"
+              color="alternative"
+              pill
+              size="md"
+              class="flex h-10 w-10 items-center justify-center p-0"
               onClick$={() => player.changeTrack(-1)}
               aria-label="上一首"
             >
-              <IconPreviousOutline class="h-5 w-5" />
-            </button>
-            <button
+              <IconChevronLeftSolid class="h-5 w-5" />
+            </Button>
+            <Button
               id="global-player-toggle"
               type="button"
-              disabled={!currentTrack}
-              class="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] shadow-lg shadow-[var(--accent-glow)] transition hover:scale-105 disabled:opacity-40"
+              color="purple"
+              pill
+              size="lg"
+              disabled={!currentTrack.value}
+              class="flex h-12 w-12 items-center justify-center p-0 shadow-lg shadow-[var(--accent-glow)] transition hover:scale-105"
               onClick$={() => player.togglePlay()}
               aria-label={player.isPlaying.value ? "暂停" : "播放"}
             >
@@ -483,35 +563,31 @@ const FloatingMusicPlayer = component$(() => {
               ) : (
                 <IconPlaySolid class="ml-0.5 h-6 w-6" />
               )}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              class="rounded-full p-2 text-[var(--muted)] hover:text-[var(--text)]"
+              color="alternative"
+              pill
+              size="md"
+              class="flex h-10 w-10 items-center justify-center p-0"
               onClick$={() => player.changeTrack(1)}
               aria-label="下一首"
             >
-              <IconNextOutline class="h-5 w-5" />
-            </button>
+              <IconChevronRightSolid class="h-5 w-5" />
+            </Button>
           </div>
 
           <div class="flex items-center gap-2.5">
             <span class="w-9 text-right font-mono text-[10px] text-[var(--subtle)]">
               {formatAudioTime(player.currentTime.value)}
             </span>
-            <input
-              type="range"
+            <Range
               min="0"
               max={duration || 0}
               step="0.1"
-              value={player.currentTime.value}
-              class="music-range h-1.5 flex-1"
+              bind:value={seekValue}
+              class="flex-1"
               aria-label="播放进度"
-              onInput$={(_, input) => {
-                const time = Number(input.value);
-                player.currentTime.value = time;
-                if (player.audioRef.value)
-                  player.audioRef.value.currentTime = time;
-              }}
             />
             <span class="w-9 font-mono text-[10px] text-[var(--subtle)]">
               {formatAudioTime(duration)}
@@ -519,41 +595,32 @@ const FloatingMusicPlayer = component$(() => {
           </div>
 
           <div class="mt-4 flex items-center gap-2.5">
-            <IconVolumeOutline class="h-4 w-4 text-[var(--subtle)]" />
-            <input
-              type="range"
+            <IconVolumeUpOutline class="h-4 w-4 text-[var(--subtle)]" />
+            <Range
               min="0"
               max="1"
               step="0.05"
-              value={player.volume.value}
-              class="music-range h-1.5 flex-1"
+              bind:value={volumeValue}
+              class="flex-1"
               aria-label="音量"
-              onInput$={(_, input) => {
-                const volume = Number(input.value);
-                player.volume.value = volume;
-                if (player.audioRef.value)
-                  player.audioRef.value.volume = volume;
-              }}
             />
           </div>
 
           {player.playError.value && (
-            <p
-              class="mt-4 text-center text-xs leading-5 text-rose-400"
-              role="alert"
-            >
+            <Alert color="failure" class="mt-4 rounded-xl px-3 py-2 text-xs">
               {player.playError.value}
-            </p>
+            </Alert>
           )}
 
           <div class="mt-4 flex items-center justify-between border-t border-[var(--border)] pt-3 text-[11px]">
-            <Link
+            <FlowbiteLink
               href="/music/"
-              class="font-medium text-[var(--accent-hover)]"
+              tag={Link as any}
+              class="font-medium text-[var(--accent-hover)] hover:no-underline"
               onClick$={() => (activeTab.value = "player")}
             >
               查看完整歌单
-            </Link>
+            </FlowbiteLink>
             <span class="text-[var(--subtle)]">全站连续播放</span>
           </div>
         </div>
@@ -570,21 +637,20 @@ const FloatingMusicPlayer = component$(() => {
                       : lyrics.value!.lrc.length;
                   if (!available) return null;
                   return (
-                    <button
+                    <Button
                       key={format}
                       id={`lyrics-format-${format}`}
                       type="button"
+                      color={
+                        lyricMode.value === format ? "purple" : "alternative"
+                      }
+                      size="xs"
+                      class="rounded-lg px-3 py-1.5 text-[11px]"
                       onClick$={() => (lyricMode.value = format)}
                       aria-pressed={lyricMode.value === format}
-                      class={[
-                        "rounded-lg px-3 py-1.5 text-[11px] font-medium",
-                        lyricMode.value === format
-                          ? "bg-[var(--accent-soft)] text-[var(--accent-hover)]"
-                          : "text-[var(--subtle)] hover:text-[var(--text)]",
-                      ]}
                     >
                       {format === "yrc" ? "逐字 YRC" : "逐行 LRC"}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -597,18 +663,23 @@ const FloatingMusicPlayer = component$(() => {
             aria-live="polite"
           >
             {lyricStatus.value === "loading" || lyricStatus.value === "idle" ? (
-              <LyricMessage text="歌词加载中…" />
+              <div class="flex min-h-56 flex-col items-center justify-center gap-4 text-center">
+                <Spinner color="purple" size="8" />
+                <p class="text-sm text-[var(--subtle)]">歌词加载中…</p>
+              </div>
             ) : lyricStatus.value === "error" ? (
               <div class="flex min-h-56 flex-col items-center justify-center text-center">
                 <p class="text-sm text-[var(--muted)]">歌词暂时无法加载</p>
-                <button
+                <Button
                   type="button"
-                  class="mt-4 flex items-center gap-2 rounded-xl border border-[var(--border)] px-3 py-2 text-xs text-[var(--text)]"
+                  color="alternative"
+                  size="xs"
+                  prefix={IconRefreshOutline}
+                  class={`${iconButtonClass} mt-4`}
                   onClick$={() => loadLyrics(player.currentId.value)}
                 >
-                  <IconRefreshOutline class="h-3.5 w-3.5" />
                   重新加载
-                </button>
+                </Button>
               </div>
             ) : lyrics.value?.instrumental ? (
               <LyricMessage text="纯音乐 · 请欣赏" />
@@ -617,16 +688,19 @@ const FloatingMusicPlayer = component$(() => {
             ) : (
               <div class="space-y-4">
                 {activeLines.value.map((line, index) => (
-                  <button
+                  <Button
                     key={`${line.time}-${index}`}
                     type="button"
+                    color="alternative"
+                    size="sm"
+                    full
                     data-lyric-index={index}
                     onClick$={() => seekTo(line.time)}
                     class={[
-                      "block w-full rounded-xl px-3 py-2 text-center text-sm leading-7 transition-colors",
+                      "block w-full rounded-xl px-3 py-2 text-center text-sm leading-7 shadow-none",
                       activeLineIndex.value === index
-                        ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent-hover)]"
-                        : "text-[var(--subtle)] hover:text-[var(--text)]",
+                        ? "border-transparent bg-[var(--accent-soft)] font-semibold text-[var(--accent-hover)] dark:bg-[var(--accent-soft)]"
+                        : "border-transparent bg-transparent text-[var(--subtle)] hover:text-[var(--text)] dark:bg-transparent",
                     ]}
                   >
                     {lyricMode.value === "yrc" &&
@@ -651,14 +725,14 @@ const FloatingMusicPlayer = component$(() => {
                     ) : (
                       line.text || "♪"
                     )}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
           </div>
         </div>
       )}
-    </section>
+    </Card>
   );
 });
 

@@ -1,15 +1,34 @@
-import { component$, useContext, useSignal, useTask$ } from "@builder.io/qwik";
-import { Alert, Button, Card, Input } from "flowbite-qwik";
+import {
+  $,
+  component$,
+  useComputed$,
+  useContext,
+  useSignal,
+  useTask$,
+} from "@builder.io/qwik";
+import {
+  Alert,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  Heading,
+  Input,
+  Link as FlowbiteLink,
+  Pagination,
+  Table,
+} from "flowbite-qwik";
 import {
   IconArrowRightOutline,
+  IconArrowUpRightFromSquareOutline,
   IconClockOutline,
-  IconExternalLinkOutline,
+  IconFileMusicOutline,
   IconListMusicOutline,
-  IconMusicOutline,
+  IconPauseSolid,
   IconPlaySolid,
   IconRefreshOutline,
   IconSearchOutline,
-} from "~/components/icons";
+} from "flowbite-qwik-icons";
 import { MusicPlayerContextId } from "~/components/music-player";
 import {
   MUSIC_PAGE_SIZE,
@@ -17,7 +36,109 @@ import {
   formatTrackDuration,
   getTrackPageUrl,
   type MusicPlaylistData,
+  type MusicTrack,
 } from "~/lib/music";
+
+const TrackRow = component$<{ track: MusicTrack; cover: string }>(
+  ({ track, cover }) => {
+    const player = useContext(MusicPlayerContextId);
+    const active = useComputed$(() => player.currentId.value === track.id);
+    const playing = useComputed$(() => player.isPlaying.value);
+    const unavailable = track.name === "歌曲信息暂不可用";
+
+    return (
+      <Table.Row
+        class={
+          active.value
+            ? "bg-[var(--accent-soft)]"
+            : "hover:bg-[var(--surface-soft)]/65"
+        }
+      >
+        <Table.Cell class="px-3 py-3 text-center sm:px-4">
+          <Button
+            type="button"
+            color={active.value ? "purple" : "alternative"}
+            size="xs"
+            square
+            disabled={unavailable}
+            onClick$={() => player.playTrack(track.id)}
+            aria-pressed={active.value}
+            aria-label={`${active.value && playing.value ? "暂停" : "播放"} ${track.name}`}
+            class="rounded-lg"
+          >
+            {active.value && playing.value ? (
+              <IconPauseSolid class="h-3.5 w-3.5" />
+            ) : (
+              <IconPlaySolid class="h-3.5 w-3.5" />
+            )}
+          </Button>
+        </Table.Cell>
+        <Table.Cell class="px-3 py-3 sm:px-4">
+          <div class="flex min-w-0 items-center gap-3">
+            <Avatar
+              img={
+                <img
+                  src={track.cover || cover}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  onError$={(_, image) => {
+                    image.src = "/favicon.svg";
+                  }}
+                  width="44"
+                  height="44"
+                  loading="lazy"
+                  class="h-11 w-11 flex-none rounded-lg object-cover"
+                />
+              }
+              size="md"
+              class="flex-none"
+            />
+            <div class="min-w-0">
+              <p
+                class={[
+                  "truncate text-sm font-medium",
+                  active.value
+                    ? "text-[var(--accent-hover)]"
+                    : "text-[var(--text)]",
+                ]}
+              >
+                {track.name}
+              </p>
+              <p class="mt-1 block truncate text-[11px] text-[var(--subtle)] md:hidden">
+                {track.artists}
+              </p>
+            </div>
+          </div>
+        </Table.Cell>
+        <Table.Cell class="hidden px-3 py-3 text-xs text-[var(--muted)] md:table-cell sm:px-4">
+          <span class="block truncate">{track.artists}</span>
+        </Table.Cell>
+        <Table.Cell class="hidden px-3 py-3 text-xs text-[var(--subtle)] md:table-cell sm:px-4">
+          <span class="block truncate">{track.album}</span>
+        </Table.Cell>
+        <Table.Cell class="px-3 py-3 font-mono text-[11px] text-[var(--subtle)] sm:px-4">
+          {formatTrackDuration(track.duration)}
+        </Table.Cell>
+        <Table.Cell class="px-3 py-3 text-right sm:px-4">
+          <Button
+            tag="a"
+            href={getTrackPageUrl(track.id)}
+            target="_blank"
+            rel="noopener noreferrer"
+            color="alternative"
+            size="xs"
+            square
+            class="rounded-lg"
+            aria-label={`在网易云打开 ${track.name}`}
+            title="在网易云打开"
+          >
+            <IconArrowUpRightFromSquareOutline class="h-3.5 w-3.5" />
+          </Button>
+        </Table.Cell>
+      </Table.Row>
+    );
+  },
+);
 
 export const MusicExperience = component$<{
   playlist: MusicPlaylistData;
@@ -38,27 +159,43 @@ export const MusicExperience = component$<{
     currentPage.value = 1;
   });
 
-  const keyword = query.value.trim().toLocaleLowerCase("zh-CN");
-  const filteredTracks = playlist.tracks.filter((track) => {
-    if (!keyword) return true;
-    return [track.name, track.artists, track.album]
-      .join(" ")
-      .toLocaleLowerCase("zh-CN")
-      .includes(keyword);
+  const keyword = useComputed$(() =>
+    query.value.trim().toLocaleLowerCase("zh-CN"),
+  );
+  const filteredTracks = useComputed$(() => {
+    const needle = keyword.value;
+    if (!needle) return playlist.tracks;
+    return playlist.tracks.filter((track) =>
+      [track.name, track.artists, track.album]
+        .join(" ")
+        .toLocaleLowerCase("zh-CN")
+        .includes(needle),
+    );
   });
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredTracks.length / MUSIC_PAGE_SIZE),
+  const totalPages = useComputed$(() =>
+    Math.max(1, Math.ceil(filteredTracks.value.length / MUSIC_PAGE_SIZE)),
   );
-  const page = Math.min(currentPage.value, totalPages);
-  const start = (page - 1) * MUSIC_PAGE_SIZE;
-  const lastPageNumber = Math.min(Math.max(page + 2, 5), totalPages);
-  const firstPageNumber = Math.max(1, lastPageNumber - 4);
-  const pageNumbers = Array.from(
-    { length: lastPageNumber - firstPageNumber + 1 },
-    (_, index) => firstPageNumber + index,
+  const page = useComputed$(() =>
+    Math.min(currentPage.value, totalPages.value),
   );
-  const pageTracks = filteredTracks.slice(start, start + MUSIC_PAGE_SIZE);
+  const start = useComputed$(() => (page.value - 1) * MUSIC_PAGE_SIZE);
+  const pageTracks = useComputed$(() =>
+    filteredTracks.value.slice(start.value, start.value + MUSIC_PAGE_SIZE),
+  );
+
+  useTask$(({ track }) => {
+    const pages = track(() => totalPages.value);
+    if (currentPage.value > pages) currentPage.value = pages;
+  });
+
+  const scrollToPage = $((nextPage: number) => {
+    currentPage.value = nextPage;
+    document.getElementById("music-list")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  });
+
   const syncedAt = new Intl.DateTimeFormat("zh-CN", {
     year: "numeric",
     month: "2-digit",
@@ -83,7 +220,7 @@ export const MusicExperience = component$<{
       )}
 
       <Card
-        class="overflow-hidden rounded-[2rem] border-[var(--border)] bg-[var(--surface)] shadow-none"
+        class="overflow-hidden rounded-[2rem] border-[var(--border)] bg-[var(--surface)] shadow-none dark:bg-[var(--surface)]"
         theme={{ content: "p-0" }}
       >
         <div class="relative overflow-hidden px-6 py-8 sm:px-9 sm:py-10">
@@ -91,41 +228,69 @@ export const MusicExperience = component$<{
           <div class="hero-glow absolute -right-20 -top-28 h-96 w-96" />
           <div class="relative flex flex-col gap-7 sm:flex-row sm:items-center">
             <div class="relative mx-auto flex-none sm:mx-0">
-              <img
-                src={playlist.cover || "/favicon.svg"}
-                alt={`${playlist.name} 歌单封面`}
-                referrerPolicy="no-referrer"
-                onError$={(_, image) => {
-                  image.src = "/favicon.svg";
-                }}
-                width="176"
-                height="176"
-                class="h-40 w-40 rounded-3xl border border-white/10 object-cover shadow-2xl shadow-black/30 sm:h-44 sm:w-44"
+              <Avatar
+                img={
+                  <img
+                    src={playlist.cover || "/favicon.svg"}
+                    alt={`${playlist.name} 歌单封面`}
+                    referrerPolicy="no-referrer"
+                    onError$={(_, image) => {
+                      image.src = "/favicon.svg";
+                    }}
+                    width="176"
+                    height="176"
+                    class="h-40 w-40 rounded-3xl border border-white/10 object-cover shadow-2xl shadow-black/30 sm:h-44 sm:w-44"
+                  />
+                }
+                size="xl"
+                rounded
+                class="justify-start"
               />
               <span class="absolute -bottom-3 -right-3 flex h-12 w-12 items-center justify-center rounded-2xl border-4 border-[var(--surface)] bg-[var(--accent)] text-[var(--accent-contrast)]">
                 <IconListMusicOutline class="h-6 w-6" />
               </span>
             </div>
             <div class="min-w-0 flex-1 text-center sm:text-left">
-              <p class="mb-3 text-[11px] font-bold uppercase tracking-[0.25em] text-[var(--accent)]">
-                NetEase Cloud Music
-              </p>
-              <h1 class="text-balance text-4xl font-extrabold tracking-[-0.04em] text-[var(--text)] sm:text-5xl">
+              <Badge
+                tag="span"
+                type="purple"
+                size="xs"
+                content="NetEase Cloud Music"
+                class="mb-3 bg-transparent px-0 text-[11px] font-bold uppercase tracking-[0.25em] text-[var(--accent)] dark:bg-transparent dark:text-[var(--accent)]"
+              />
+              <Heading
+                tag="h1"
+                class="text-balance text-4xl font-extrabold tracking-[-0.04em] text-[var(--text)] sm:text-5xl"
+              >
                 {playlist.name}
-              </h1>
+              </Heading>
               <p class="mt-3 text-sm text-[var(--muted)]">
                 {playlist.creator} 的网易云歌单
               </p>
-              <div class="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-[var(--subtle)] sm:justify-start">
-                <span class="flex items-center gap-1.5">
-                  <IconMusicOutline class="h-4 w-4" />
-                  {playlist.trackCount} 首歌曲
-                </span>
-                <span>{formatPlayCount(playlist.playCount)} 次播放</span>
-                <span class="flex items-center gap-1.5">
-                  <IconRefreshOutline class="h-4 w-4" />
-                  每日自动更新
-                </span>
+              <div class="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs text-[var(--subtle)] sm:justify-start">
+                <Badge
+                  tag="span"
+                  type="default"
+                  size="xs"
+                  icon={IconFileMusicOutline}
+                  content={`${playlist.trackCount} 首歌曲`}
+                  class="bg-[var(--surface-soft)] text-[var(--subtle)] dark:bg-[var(--surface-soft)] dark:text-[var(--subtle)]"
+                />
+                <Badge
+                  tag="span"
+                  type="default"
+                  size="xs"
+                  content={`${formatPlayCount(playlist.playCount)} 次播放`}
+                  class="bg-[var(--surface-soft)] text-[var(--subtle)] dark:bg-[var(--surface-soft)] dark:text-[var(--subtle)]"
+                />
+                <Badge
+                  tag="span"
+                  type="default"
+                  size="xs"
+                  icon={IconRefreshOutline}
+                  content="每日自动更新"
+                  class="bg-[var(--surface-soft)] text-[var(--subtle)] dark:bg-[var(--surface-soft)] dark:text-[var(--subtle)]"
+                />
               </div>
               <div class="mt-7 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
                 <Button
@@ -133,13 +298,13 @@ export const MusicExperience = component$<{
                   class="whitespace-nowrap"
                   color="purple"
                   pill
+                  prefix={IconPlaySolid}
                   disabled={!playlist.tracks.length}
                   onClick$={() => {
                     const first = playlist.tracks[0];
                     if (first) player.playTrack(first.id);
                   }}
                 >
-                  <IconPlaySolid class="mr-2 h-4 w-4" />
                   播放全部
                 </Button>
                 <Button
@@ -149,11 +314,10 @@ export const MusicExperience = component$<{
                   target="_blank"
                   rel="noopener noreferrer"
                   color="dark"
-                  outline
                   pill
+                  suffix={IconArrowUpRightFromSquareOutline}
                 >
                   网易云原歌单
-                  <IconExternalLinkOutline class="ml-2 h-4 w-4" />
                 </Button>
               </div>
             </div>
@@ -168,15 +332,20 @@ export const MusicExperience = component$<{
       >
         <div class="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p class="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-[var(--accent)]">
-              Full playlist
-            </p>
-            <h2
+            <Badge
+              tag="span"
+              type="purple"
+              size="xs"
+              content="Full playlist"
+              class="mb-2 bg-transparent px-0 text-xs font-bold uppercase tracking-[0.22em] text-[var(--accent)] dark:bg-transparent dark:text-[var(--accent)]"
+            />
+            <Heading
               id="playlist-title"
+              tag="h2"
               class="text-2xl font-extrabold text-[var(--text)]"
             >
               全部歌曲
-            </h2>
+            </Heading>
             <p class="mt-2 text-xs text-[var(--subtle)]">
               每页 {MUSIC_PAGE_SIZE} 首 · 数据同步于 {syncedAt}
             </p>
@@ -193,196 +362,101 @@ export const MusicExperience = component$<{
           </div>
         </div>
 
-        <div class="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
-          <div class="hidden grid-cols-[2.5rem_minmax(0,2fr)_minmax(7rem,1fr)_minmax(7rem,1fr)_4rem] gap-4 border-b border-[var(--border)] px-5 py-3 text-[11px] font-semibold tracking-wider text-[var(--subtle)] md:grid">
-            <span>#</span>
-            <span>歌曲</span>
-            <span>艺术家</span>
-            <span>专辑</span>
-            <span class="flex items-center gap-1">
-              <IconClockOutline class="h-3.5 w-3.5" />
-              时长
-            </span>
+        {pageTracks.value.length ? (
+          <div class="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
+            <Table
+              class=""
+              theme={{
+                root: "text-sm text-[var(--muted)]",
+                head: "border-b border-[var(--border)] text-[11px] uppercase tracking-wider text-[var(--subtle)]",
+                row: "border-b border-[var(--border)] last:border-0",
+                headCell: "px-3 py-3 text-left font-semibold sm:px-4",
+                cell: "px-3 py-3 align-middle sm:px-4",
+              }}
+            >
+              <Table.Head>
+                <Table.Row>
+                  <Table.HeadCell class="w-12 text-center">#</Table.HeadCell>
+                  <Table.HeadCell>歌曲</Table.HeadCell>
+                  <Table.HeadCell class="hidden md:table-cell">
+                    艺术家
+                  </Table.HeadCell>
+                  <Table.HeadCell class="hidden md:table-cell">
+                    专辑
+                  </Table.HeadCell>
+                  <Table.HeadCell>
+                    <span class="flex items-center gap-1">
+                      <IconClockOutline class="h-3.5 w-3.5" />
+                      时长
+                    </span>
+                  </Table.HeadCell>
+                  <Table.HeadCell class="w-12 text-right">
+                    <span class="sr-only">网易云链接</span>
+                  </Table.HeadCell>
+                </Table.Row>
+              </Table.Head>
+              <Table.Body>
+                {pageTracks.value.map((track) => (
+                  <TrackRow
+                    key={track.id}
+                    track={track}
+                    cover={playlist.cover}
+                  />
+                ))}
+              </Table.Body>
+            </Table>
           </div>
-
-          <div class="divide-y divide-[var(--border)]">
-            {pageTracks.map((track, index) => {
-              const active = player.currentId.value === track.id;
-              const unavailable = track.name === "歌曲信息暂不可用";
-              return (
-                <div
-                  key={track.id}
-                  class={[
-                    "flex items-center gap-1 px-3 transition-colors sm:px-4",
-                    active
-                      ? "bg-[var(--accent-soft)]"
-                      : "hover:bg-[var(--surface-soft)]/65",
-                  ]}
-                >
-                  <button
-                    type="button"
-                    disabled={unavailable}
-                    onClick$={() => player.playTrack(track.id)}
-                    aria-pressed={active}
-                    aria-label={`${active && player.isPlaying.value ? "暂停" : "播放"} ${track.name}`}
-                    class="grid min-w-0 flex-1 grid-cols-[2rem_minmax(0,1fr)_3.5rem] items-center gap-3 py-3 text-left disabled:cursor-not-allowed disabled:opacity-45 md:grid-cols-[2.5rem_minmax(0,2fr)_minmax(7rem,1fr)_minmax(7rem,1fr)_4rem] md:gap-4"
-                  >
-                    <span class="text-center font-mono text-xs text-[var(--subtle)]">
-                      {active && player.isPlaying.value ? (
-                        <IconMusicOutline class="mx-auto h-4 w-4 text-[var(--accent)]" />
-                      ) : (
-                        String(start + index + 1).padStart(2, "0")
-                      )}
-                    </span>
-                    <span class="flex min-w-0 items-center gap-3">
-                      <img
-                        src={track.cover || playlist.cover}
-                        alt=""
-                        referrerPolicy="no-referrer"
-                        onError$={(_, image) => {
-                          image.src = "/favicon.svg";
-                        }}
-                        width="44"
-                        height="44"
-                        loading="lazy"
-                        class="h-11 w-11 flex-none rounded-lg object-cover"
-                      />
-                      <span class="min-w-0">
-                        <span
-                          class={[
-                            "block truncate text-sm font-medium",
-                            active
-                              ? "text-[var(--accent-hover)]"
-                              : "text-[var(--text)]",
-                          ]}
-                        >
-                          {track.name}
-                        </span>
-                        <span class="mt-1 block truncate text-[11px] text-[var(--subtle)] md:hidden">
-                          {track.artists}
-                        </span>
-                      </span>
-                    </span>
-                    <span class="hidden truncate text-xs text-[var(--muted)] md:block">
-                      {track.artists}
-                    </span>
-                    <span class="hidden truncate text-xs text-[var(--subtle)] md:block">
-                      {track.album}
-                    </span>
-                    <span class="text-right font-mono text-[11px] text-[var(--subtle)] md:text-left">
-                      {formatTrackDuration(track.duration)}
-                    </span>
-                  </button>
-                  <a
-                    href={getTrackPageUrl(track.id)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="rounded-lg p-2 text-[var(--subtle)] transition hover:bg-[var(--surface)] hover:text-[var(--accent-hover)]"
-                    aria-label={`在网易云打开 ${track.name}`}
-                    title="在网易云打开"
-                  >
-                    <IconExternalLinkOutline class="h-3.5 w-3.5" />
-                  </a>
-                </div>
-              );
-            })}
-          </div>
-
-          {!pageTracks.length && (
-            <div class="flex min-h-56 flex-col items-center justify-center px-6 text-center">
+        ) : (
+          <Card
+            class="rounded-2xl border-[var(--border)] bg-[var(--surface)] shadow-none dark:bg-[var(--surface)]"
+            theme={{ content: "px-6 py-12" }}
+          >
+            <div class="flex min-h-40 flex-col items-center justify-center text-center">
               <IconSearchOutline class="mb-4 h-8 w-8 text-[var(--subtle)]" />
               <p class="font-semibold text-[var(--text)]">没有找到匹配的歌曲</p>
               <p class="mt-2 text-sm text-[var(--muted)]">
                 试试其他歌名、艺术家或专辑。
               </p>
             </div>
-          )}
-        </div>
+          </Card>
+        )}
 
         <div class="mt-6 flex flex-col items-center justify-between gap-4 sm:flex-row">
           <p class="text-xs text-[var(--subtle)]">
-            第 {filteredTracks.length ? start + 1 : 0}–
-            {Math.min(start + MUSIC_PAGE_SIZE, filteredTracks.length)} 首，共
-            {filteredTracks.length} 首
+            第 {filteredTracks.value.length ? start.value + 1 : 0}–
+            {Math.min(
+              start.value + MUSIC_PAGE_SIZE,
+              filteredTracks.value.length,
+            )}
+            首，共{filteredTracks.value.length} 首
           </p>
-          {totalPages > 1 && (
-            <nav
-              class="music-pagination flex items-center gap-1"
-              aria-label="歌曲分页"
-            >
-              <button
-                type="button"
-                disabled={page === 1}
-                onClick$={() => {
-                  currentPage.value = page - 1;
-                  document.getElementById("music-list")?.scrollIntoView({
-                    behavior: "smooth",
-                    block: "start",
-                  });
-                }}
-                class="h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs text-[var(--muted)] transition enabled:hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                上一页
-              </button>
-              {pageNumbers.map((pageNumber) => (
-                <button
-                  key={pageNumber}
-                  type="button"
-                  aria-current={pageNumber === page ? "page" : undefined}
-                  aria-label={`第 ${pageNumber} 页`}
-                  onClick$={() => {
-                    currentPage.value = pageNumber;
-                    document.getElementById("music-list")?.scrollIntoView({
-                      behavior: "smooth",
-                      block: "start",
-                    });
-                  }}
-                  class={[
-                    "h-9 min-w-9 rounded-lg border px-2 font-mono text-xs transition",
-                    pageNumber === page
-                      ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)]"
-                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-soft)]",
-                  ]}
-                >
-                  {pageNumber}
-                </button>
-              ))}
-              <button
-                type="button"
-                disabled={page === totalPages}
-                onClick$={() => {
-                  currentPage.value = page + 1;
-                  document.getElementById("music-list")?.scrollIntoView({
-                    behavior: "smooth",
-                    block: "start",
-                  });
-                }}
-                class="h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs text-[var(--muted)] transition enabled:hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                下一页
-              </button>
-            </nav>
+          {totalPages.value > 1 && (
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages.value}
+              onPageChange$={scrollToPage}
+              previousLabel="上一页"
+              nextLabel="下一页"
+              class="music-pagination"
+            />
           )}
         </div>
       </section>
 
-      <div class="mt-8 flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-xs leading-6 text-[var(--subtle)]">
-        <IconRefreshOutline class="mt-1 h-4 w-4 flex-none text-[var(--accent)]" />
-        <p>
-          歌曲信息由服务端每日自动拉取并缓存。音频通过本站代理传输，实际可播放范围取决于网易云音乐的版权与地区限制。
-        </p>
-      </div>
+      <Alert color="info" icon={IconRefreshOutline} class="mt-8 rounded-2xl">
+        歌曲信息由服务端每日自动拉取并缓存。音频通过本站代理传输，实际可播放范围取决于网易云音乐的版权与地区限制。
+      </Alert>
 
       <div class="mt-6 text-center">
-        <a
+        <FlowbiteLink
           href={`https://music.163.com/#/playlist?id=${playlist.id}`}
           target="_blank"
           rel="noopener noreferrer"
-          class="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--subtle)] transition hover:text-[var(--accent-hover)]"
+          iconRight={IconArrowRightOutline}
+          class="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--subtle)] hover:text-[var(--accent-hover)] hover:no-underline"
         >
           在网易云音乐中查看完整歌单
-          <IconArrowRightOutline class="h-3.5 w-3.5" />
-        </a>
+        </FlowbiteLink>
       </div>
     </div>
   );

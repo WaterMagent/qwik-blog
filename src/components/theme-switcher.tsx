@@ -1,10 +1,10 @@
 import { $, component$, useSignal, useVisibleTask$ } from "@builder.io/qwik";
+import { Button, Dropdown } from "flowbite-qwik";
 import {
-  IconCheckOutline,
   IconMoonOutline,
   IconPaletteOutline,
   IconSunOutline,
-} from "~/components/icons";
+} from "flowbite-qwik-icons";
 import { accents, applyTheme, type Accent, type ThemeMode } from "~/lib/theme";
 
 export const ThemeSwitcher = component$(() => {
@@ -31,95 +31,59 @@ export const ThemeSwitcher = component$(() => {
   });
 
   return (
-    <details class="group relative">
-      <summary
-        class="flex h-10 list-none items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text)]"
-        aria-label="外观设置"
-        title="外观设置"
+    <Dropdown
+      closeWhenSelect={false}
+      class="max-w-none"
+      as={
+        <Button
+          type="button"
+          color="alternative"
+          size="sm"
+          prefix={IconPaletteOutline}
+          class="h-10 rounded-xl border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)]"
+          aria-label="外观设置"
+          title="外观设置"
+        >
+          <span class="hidden xl:inline">外观</span>
+          <span
+            class="h-2.5 w-2.5 rounded-full bg-[var(--accent)]"
+            aria-hidden="true"
+          />
+        </Button>
+      }
+    >
+      <Dropdown.Item header>明暗模式</Dropdown.Item>
+      <Dropdown.Item
+        value="light"
+        icon={IconSunOutline}
+        onClick$={() => updateMode("light")}
       >
-        <IconPaletteOutline class="h-4.5 w-4.5" />
-        <span class="hidden xl:inline">外观</span>
-        <span
-          class="h-2.5 w-2.5 rounded-full bg-[var(--accent)]"
-          aria-hidden="true"
-        />
-      </summary>
-      <div class="absolute right-0 z-50 mt-3 w-72 rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 shadow-2xl shadow-black/20">
-        <div class="mb-4">
-          <p class="mb-2.5 text-xs font-semibold tracking-wider text-[var(--subtle)]">
-            明暗模式
-          </p>
-          <div class="grid grid-cols-2 gap-2 rounded-xl bg-[var(--surface-soft)] p-1">
-            <button
-              type="button"
-              class={[
-                "flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm transition",
-                mode.value === "light"
-                  ? "bg-[var(--surface-raised)] text-[var(--text)] shadow-sm"
-                  : "text-[var(--muted)]",
-              ]}
-              onClick$={() => updateMode("light")}
-              aria-pressed={mode.value === "light"}
-            >
-              <IconSunOutline class="h-4 w-4" />
-              浅色
-            </button>
-            <button
-              type="button"
-              class={[
-                "flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm transition",
-                mode.value === "dark"
-                  ? "bg-[var(--surface-raised)] text-[var(--text)] shadow-sm"
-                  : "text-[var(--muted)]",
-              ]}
-              onClick$={() => updateMode("dark")}
-              aria-pressed={mode.value === "dark"}
-            >
-              <IconMoonOutline class="h-4 w-4" />
-              深色
-            </button>
-          </div>
-        </div>
-        <div>
-          <p class="mb-2.5 text-xs font-semibold tracking-wider text-[var(--subtle)]">
-            主色调
-          </p>
-          <div class="flex items-center justify-between gap-2">
-            {accents.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                class={[
-                  "flex h-10 w-10 items-center justify-center rounded-xl border-2 transition hover:scale-105",
-                  accent.value === item.id
-                    ? "border-[var(--text)]"
-                    : "border-transparent",
-                ]}
-                style={{
-                  backgroundColor: `${item.color}22`,
-                  color: item.color,
-                }}
-                onClick$={() => updateAccent(item.id)}
-                aria-label={`切换为${item.name}`}
-                aria-pressed={accent.value === item.id}
-                title={item.name}
-              >
-                {accent.value === item.id ? (
-                  <IconCheckOutline class="h-5 w-5" />
-                ) : (
-                  <span
-                    class="h-4 w-4 rounded-full"
-                    style={{ backgroundColor: item.color }}
-                  />
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
-        <p class="mt-4 border-t border-[var(--border)] pt-3 text-xs leading-5 text-[var(--subtle)]">
-          设置会保存在当前浏览器中
-        </p>
-      </div>
-    </details>
+        浅色
+      </Dropdown.Item>
+      <Dropdown.Item
+        value="dark"
+        icon={IconMoonOutline}
+        onClick$={() => updateMode("dark")}
+      >
+        深色
+      </Dropdown.Item>
+      <Dropdown.Item divider />
+      <Dropdown.Item header>主色调</Dropdown.Item>
+      {accents.map((item) => (
+        <Dropdown.Item
+          key={item.id}
+          value={item.id}
+          onClick$={() => updateAccent(item.id)}
+        >
+          <span class="flex items-center gap-2">
+            <span
+              class="h-3 w-3 rounded-full"
+              style={{ backgroundColor: item.color }}
+            />
+            {item.name}
+          </span>
+        </Dropdown.Item>
+      ))}
+    </Dropdown>
   );
 });

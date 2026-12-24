@@ -605,49 +605,6 @@ h4:hover .heading-anchor::after {
   color: var(--accent-hover);
 }
 
-.music-range {
-  appearance: none;
-  border-radius: 999px;
-  background: var(--border);
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-
-.music-range::-webkit-slider-runnable-track {
-  height: 0.3rem;
-  border-radius: 999px;
-}
-
-.music-range::-webkit-slider-thumb {
-  width: 0.75rem;
-  height: 0.75rem;
-  margin-top: -0.225rem;
-  appearance: none;
-  border: 0;
-  border-radius: 999px;
-  background: var(--accent);
-}
-
-.music-range::-moz-range-track {
-  height: 0.3rem;
-  border-radius: 999px;
-  background: var(--border);
-}
-
-.music-range::-moz-range-progress {
-  height: 0.3rem;
-  border-radius: 999px;
-  background: var(--accent);
-}
-
-.music-range::-moz-range-thumb {
-  width: 0.75rem;
-  height: 0.75rem;
-  border: 0;
-  border-radius: 999px;
-  background: var(--accent);
-}
-
 .music-pagination button {
   transition:
     background-color 150ms ease,

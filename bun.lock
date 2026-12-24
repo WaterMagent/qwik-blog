@@ -10,6 +10,7 @@
         "@neondatabase/serverless": "^1.2.2",
         "@netlify/blobs": "^11.1.15",
         "flowbite-qwik": "^1.1.2",
+        "flowbite-qwik-icons": "^0.1.10",
         "github-slugger": "^2.0.0",
         "katex": "^0.19.1",
         "mdast-util-to-string": "^4.0.0",
