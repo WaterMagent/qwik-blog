@@ -48,11 +48,12 @@ const TrackRow = component$<{ track: MusicTrack; cover: string }>(
 
     return (
       <Table.Row
-        class={
+        class={[
+          "music-track-row transition-colors",
           active.value
             ? "bg-[var(--accent-soft)]"
-            : "hover:bg-[var(--surface-soft)]/65"
-        }
+            : "hover:bg-[var(--surface-soft)]/65",
+        ]}
       >
         <Table.Cell class="px-3 py-3 text-center sm:px-4">
           <Button
@@ -64,7 +65,7 @@ const TrackRow = component$<{ track: MusicTrack; cover: string }>(
             onClick$={() => player.playTrack(track.id)}
             aria-pressed={active.value}
             aria-label={`${active.value && playing.value ? "暂停" : "播放"} ${track.name}`}
-            class="rounded-lg"
+            class={["track-play", active.value ? "is-active" : ""]}
           >
             {active.value && playing.value ? (
               <IconPauseSolid class="h-3.5 w-3.5" />
@@ -87,7 +88,7 @@ const TrackRow = component$<{ track: MusicTrack; cover: string }>(
                   width="44"
                   height="44"
                   loading="lazy"
-                  class="h-11 w-11 flex-none rounded-lg object-cover"
+                  class="music-track-cover h-11 w-11 flex-none rounded-lg object-cover"
                 />
               }
               size="md"
@@ -128,7 +129,7 @@ const TrackRow = component$<{ track: MusicTrack; cover: string }>(
             color="alternative"
             size="xs"
             square
-            class="rounded-lg"
+            class="track-link"
             aria-label={`在网易云打开 ${track.name}`}
             title="在网易云打开"
           >
@@ -205,7 +206,7 @@ export const MusicExperience = component$<{
   }).format(new Date(playlist.syncedAt));
 
   return (
-    <div class="page-enter mx-auto max-w-6xl">
+    <div class="music-page page-enter mx-auto max-w-6xl">
       {playlist.stale && (
         <Alert
           color="warning"
@@ -220,7 +221,7 @@ export const MusicExperience = component$<{
       )}
 
       <Card
-        class="overflow-hidden rounded-[2rem] border-[var(--border)] bg-[var(--surface)] shadow-none dark:bg-[var(--surface)]"
+        class="music-hero overflow-hidden rounded-[2rem] border-[var(--border)] bg-[var(--surface)] shadow-none dark:bg-[var(--surface)]"
         theme={{ content: "p-0" }}
       >
         <div class="relative overflow-hidden px-6 py-8 sm:px-9 sm:py-10">
@@ -309,11 +310,11 @@ export const MusicExperience = component$<{
                 </Button>
                 <Button
                   tag="a"
-                  class="whitespace-nowrap"
+                  class="whitespace-nowrap border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text)] transition hover:bg-[var(--surface-soft)] hover:opacity-90 dark:border-[var(--border)] dark:bg-[var(--surface-soft)] dark:text-[var(--text)]"
                   href={`https://music.163.com/#/playlist?id=${playlist.id}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  color="dark"
+                  color="alternative"
                   pill
                   suffix={IconArrowUpRightFromSquareOutline}
                 >
@@ -371,7 +372,7 @@ export const MusicExperience = component$<{
                 head: "border-b border-[var(--border)] text-[11px] uppercase tracking-wider text-[var(--subtle)]",
                 row: "border-b border-[var(--border)] last:border-0",
                 headCell: "px-3 py-3 text-left font-semibold sm:px-4",
-                cell: "px-3 py-3 align-middle sm:px-4",
+                cell: "px-3 py-2.5 align-middle sm:px-4",
               }}
             >
               <Table.Head>
@@ -443,7 +444,11 @@ export const MusicExperience = component$<{
         </div>
       </section>
 
-      <Alert color="info" icon={IconRefreshOutline} class="mt-8 rounded-2xl">
+      <Alert
+        color="info"
+        icon={IconRefreshOutline}
+        class="music-note mt-8 rounded-2xl"
+      >
         歌曲信息由服务端每日自动拉取并缓存。音频通过本站代理传输，实际可播放范围取决于网易云音乐的版权与地区限制。
       </Alert>
 
