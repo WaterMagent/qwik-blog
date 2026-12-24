@@ -80,7 +80,7 @@ export const TableOfContents = component$<{ headings: TocItem[] }>(
         </Card>
 
         <Accordion
-          class="mb-7 rounded-2xl border border-[var(--border)] bg-[var(--surface)] xl:hidden"
+          class="flow-accordion mb-7 rounded-2xl border border-[var(--border)] bg-[var(--surface)] xl:hidden"
           openFirstItem={false}
           flush
         >
@@ -94,7 +94,7 @@ export const TableOfContents = component$<{ headings: TocItem[] }>(
                   size="xs"
                   type="default"
                   content={`${headings.length} 个章节`}
-                  class="ml-auto bg-[var(--surface-soft)] text-[var(--subtle)] dark:bg-[var(--surface-soft)] dark:text-[var(--subtle)]"
+                  class="mr-0 ml-auto bg-[var(--surface-soft)] text-[var(--subtle)] dark:bg-[var(--surface-soft)] dark:text-[var(--subtle)]"
                 />
               </span>
             </Accordion.Header>

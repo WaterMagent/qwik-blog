@@ -122,7 +122,7 @@ const SidebarContent = component$<{ onNavigate$?: QRL<() => void> }>(
 
         <div class="mt-auto pt-8">
           <Card
-            class="rounded-2xl border-[var(--border)] bg-[var(--surface-soft)] shadow-none dark:bg-[var(--surface-soft)]"
+            class="rounded-2xl border-[var(--border)] bg-[var(--surface-soft)] shadow-none dark:border-[var(--border)] dark:bg-[var(--surface-soft)]"
             theme={{ content: "gap-0 p-4" }}
           >
             <div class="relative overflow-hidden">
@@ -133,7 +133,7 @@ const SidebarContent = component$<{ onNavigate$?: QRL<() => void> }>(
                     type="green"
                     size="xs"
                     content="在线"
-                    class="px-1.5 py-0"
+                    class="mr-0 px-1.5 py-0"
                   />
                   保持好奇，持续创造
                 </div>
@@ -173,7 +173,7 @@ export const AppShell = component$(() => {
       </FlowbiteLink>
 
       <Sidebar
-        class="hidden w-[248px] max-w-none border-r border-[var(--border)] bg-[var(--surface)] px-5 py-6 dark:bg-[var(--surface)] lg:flex lg:flex-col"
+        class="flow-sidebar hidden w-[248px] max-w-none border-r border-[var(--border)] bg-[var(--surface)] px-5 py-6 dark:bg-[var(--surface)] lg:flex lg:flex-col"
         theme={sidebarTheme}
       >
         <SidebarContent />
@@ -190,7 +190,7 @@ export const AppShell = component$(() => {
         }}
       >
         <Sidebar
-          class="static h-auto w-full max-w-none border-0 bg-transparent dark:bg-transparent"
+          class="flow-sidebar static h-auto w-full max-w-none border-0 bg-transparent dark:bg-transparent"
           theme={sidebarTheme}
         >
           <SidebarContent
@@ -255,7 +255,7 @@ export const AppShell = component$(() => {
           <Slot />
         </main>
 
-        <Footer class="border-t border-[var(--border)] bg-transparent px-5 py-7 shadow-none sm:px-8 lg:px-10">
+        <Footer class="border-t border-[var(--border)] bg-transparent px-5 py-7 shadow-none dark:bg-transparent sm:px-8 lg:px-10">
           <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 text-xs text-[var(--subtle)] sm:flex-row">
             <Footer.Copyright
               by="Riemuli. 用文字留住时间。"

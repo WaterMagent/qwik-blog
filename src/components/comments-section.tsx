@@ -221,7 +221,7 @@ export const CommentsSection = component$<CommentsSectionProps>(
               size="xs"
               type="purple"
               content={eyebrow}
-              class="mb-1 bg-transparent px-0 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)] dark:bg-transparent dark:text-[var(--accent)]"
+              class="mr-0 mb-1 bg-transparent px-0 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)] dark:bg-transparent dark:text-[var(--accent)]"
             />
             <Heading
               id="comments-title"
@@ -236,7 +236,7 @@ export const CommentsSection = component$<CommentsSectionProps>(
             size="xs"
             type="default"
             content={`${flatComments.value.length} 条${isGuestbook ? "留言" : "评论"}`}
-            class="bg-[var(--surface-soft)] text-[var(--subtle)] dark:bg-[var(--surface-soft)] dark:text-[var(--subtle)]"
+            class="mr-0 bg-[var(--surface-soft)] text-[var(--subtle)] dark:bg-[var(--surface-soft)] dark:text-[var(--subtle)]"
           />
         </div>
 
@@ -294,7 +294,7 @@ export const CommentsSection = component$<CommentsSectionProps>(
                 placeholder={
                   isGuestbook ? "写下想留下的留言…" : "写下你的评论或想法…"
                 }
-                class="w-full"
+                class="flow-textarea w-full"
               />
               <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
                 <span class="font-mono text-[11px] text-[var(--subtle)]">
@@ -480,7 +480,7 @@ export const CommentsSection = component$<CommentsSectionProps>(
                           rows={2}
                           bind:value={replyBody}
                           placeholder={`回复 @${comment.author.login}…`}
-                          class="w-full"
+                          class="flow-textarea w-full"
                         />
                         <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
                           <span class="font-mono text-[11px] text-[var(--subtle)]">

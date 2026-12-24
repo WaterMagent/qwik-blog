@@ -43,7 +43,7 @@ export default component$(() => {
                 size="sm"
                 icon={IconCheckCircleSolid}
                 content="WELCOME TO MY DIGITAL GARDEN"
-                class="rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2 text-[11px] font-semibold tracking-wider text-[var(--muted)] dark:bg-[var(--surface-soft)] dark:text-[var(--muted)]"
+                class="mr-0 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2 text-[11px] font-semibold tracking-wider text-[var(--muted)] dark:bg-[var(--surface-soft)] dark:text-[var(--muted)]"
               />
             </div>
             <Heading
@@ -188,7 +188,7 @@ export default component$(() => {
               size="xs"
               icon={IconBookOpenOutline}
               content="Fresh notes"
-              class="mb-2 bg-transparent px-0 text-xs font-bold uppercase tracking-[0.22em] text-[var(--accent)] dark:bg-transparent dark:text-[var(--accent)]"
+              class="mr-0 mb-2 bg-transparent px-0 text-xs font-bold uppercase tracking-[0.22em] text-[var(--accent)] dark:bg-transparent dark:text-[var(--accent)]"
             />
             <Heading
               id="latest-title"

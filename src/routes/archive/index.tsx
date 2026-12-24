@@ -38,7 +38,7 @@ export default component$(() => {
                   type="default"
                   size="sm"
                   content={`${yearPosts.length} 篇`}
-                  class="rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-medium text-[var(--accent-hover)] dark:bg-[var(--accent-soft)] dark:text-[var(--accent-hover)]"
+                  class="mr-0 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-medium text-[var(--accent-hover)] dark:bg-[var(--accent-soft)] dark:text-[var(--accent-hover)]"
                 />
                 <div class="h-px flex-1 bg-[var(--border)]" />
               </div>

@@ -49,7 +49,7 @@ export default component$(() => {
               type="purple"
               size="xs"
               content="About me"
-              class="mb-2 bg-transparent px-0 text-xs font-bold uppercase tracking-[0.25em] text-[var(--accent)] dark:bg-transparent dark:text-[var(--accent)]"
+              class="mr-0 mb-2 bg-transparent px-0 text-xs font-bold uppercase tracking-[0.25em] text-[var(--accent)] dark:bg-transparent dark:text-[var(--accent)]"
             />
             <Heading
               tag="h1"

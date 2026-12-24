@@ -461,7 +461,7 @@ const FloatingMusicPlayer = component$(() => {
                   ? "Now playing"
                   : "Music player"
             }
-            class="mb-1 bg-transparent px-0 text-[9px] font-bold uppercase tracking-[0.18em] text-[var(--accent)] dark:bg-transparent dark:text-[var(--accent)]"
+            class="mr-0 mb-1 bg-transparent px-0 text-[9px] font-bold uppercase tracking-[0.18em] text-[var(--accent)] dark:bg-transparent dark:text-[var(--accent)]"
           />
           <Heading
             tag="h3"
@@ -586,7 +586,7 @@ const FloatingMusicPlayer = component$(() => {
               max={duration || 0}
               step="0.1"
               bind:value={seekValue}
-              class="flex-1"
+              class="music-range flex-1"
               aria-label="播放进度"
             />
             <span class="w-9 font-mono text-[10px] text-[var(--subtle)]">
@@ -601,7 +601,7 @@ const FloatingMusicPlayer = component$(() => {
               max="1"
               step="0.05"
               bind:value={volumeValue}
-              class="flex-1"
+              class="music-range flex-1"
               aria-label="音量"
             />
           </div>

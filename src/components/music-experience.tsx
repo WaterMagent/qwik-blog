@@ -256,7 +256,7 @@ export const MusicExperience = component$<{
                 type="purple"
                 size="xs"
                 content="NetEase Cloud Music"
-                class="mb-3 bg-transparent px-0 text-[11px] font-bold uppercase tracking-[0.25em] text-[var(--accent)] dark:bg-transparent dark:text-[var(--accent)]"
+                class="mr-0 mb-3 bg-transparent px-0 text-[11px] font-bold uppercase tracking-[0.25em] text-[var(--accent)] dark:bg-transparent dark:text-[var(--accent)]"
               />
               <Heading
                 tag="h1"
@@ -274,14 +274,14 @@ export const MusicExperience = component$<{
                   size="xs"
                   icon={IconFileMusicOutline}
                   content={`${playlist.trackCount} 首歌曲`}
-                  class="bg-[var(--surface-soft)] text-[var(--subtle)] dark:bg-[var(--surface-soft)] dark:text-[var(--subtle)]"
+                  class="mr-0 bg-[var(--surface-soft)] text-[var(--subtle)] dark:bg-[var(--surface-soft)] dark:text-[var(--subtle)]"
                 />
                 <Badge
                   tag="span"
                   type="default"
                   size="xs"
                   content={`${formatPlayCount(playlist.playCount)} 次播放`}
-                  class="bg-[var(--surface-soft)] text-[var(--subtle)] dark:bg-[var(--surface-soft)] dark:text-[var(--subtle)]"
+                  class="mr-0 bg-[var(--surface-soft)] text-[var(--subtle)] dark:bg-[var(--surface-soft)] dark:text-[var(--subtle)]"
                 />
                 <Badge
                   tag="span"
@@ -289,7 +289,7 @@ export const MusicExperience = component$<{
                   size="xs"
                   icon={IconRefreshOutline}
                   content="每日自动更新"
-                  class="bg-[var(--surface-soft)] text-[var(--subtle)] dark:bg-[var(--surface-soft)] dark:text-[var(--subtle)]"
+                  class="mr-0 bg-[var(--surface-soft)] text-[var(--subtle)] dark:bg-[var(--surface-soft)] dark:text-[var(--subtle)]"
                 />
               </div>
               <div class="mt-7 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
@@ -337,7 +337,7 @@ export const MusicExperience = component$<{
               type="purple"
               size="xs"
               content="Full playlist"
-              class="mb-2 bg-transparent px-0 text-xs font-bold uppercase tracking-[0.22em] text-[var(--accent)] dark:bg-transparent dark:text-[var(--accent)]"
+              class="mr-0 mb-2 bg-transparent px-0 text-xs font-bold uppercase tracking-[0.22em] text-[var(--accent)] dark:bg-transparent dark:text-[var(--accent)]"
             />
             <Heading
               id="playlist-title"
@@ -357,7 +357,7 @@ export const MusicExperience = component$<{
               placeholder="搜索歌曲、艺术家或专辑…"
               aria-label="搜索歌单"
               prefix={<IconSearchOutline class="h-4 w-4" />}
-              class="w-full"
+              class="flow-input w-full"
             />
           </div>
         </div>
@@ -365,7 +365,7 @@ export const MusicExperience = component$<{
         {pageTracks.value.length ? (
           <div class="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
             <Table
-              class=""
+              class="music-table"
               theme={{
                 root: "text-sm text-[var(--muted)]",
                 head: "border-b border-[var(--border)] text-[11px] uppercase tracking-wider text-[var(--subtle)]",

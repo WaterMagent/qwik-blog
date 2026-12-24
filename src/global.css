@@ -125,6 +125,108 @@
   --accent-hover: #b45309;
 }
 
+:root {
+  --color-gray-50: #f2f4f8;
+  --color-gray-100: #e5e9f2;
+  --color-gray-200: #cfd5e2;
+  --color-gray-300: #b6bfd0;
+  --color-gray-400: #9aa3b5;
+  --color-gray-500: #697386;
+  --color-gray-600: #363d4c;
+  --color-gray-700: #1c202a;
+  --color-gray-800: #171b24;
+  --color-gray-900: #11141b;
+  --color-gray-950: #0b0d12;
+  --color-purple-50: var(--accent-soft);
+  --color-purple-100: var(--accent-soft);
+  --color-purple-200: var(--accent-soft);
+  --color-purple-300: color-mix(in srgb, var(--accent) 45%, transparent);
+  --color-purple-400: color-mix(in srgb, var(--accent) 65%, transparent);
+  --color-purple-500: var(--accent);
+  --color-purple-600: var(--accent);
+  --color-purple-700: var(--accent);
+  --color-purple-800: var(--accent-hover);
+  --color-purple-900: var(--accent-soft);
+  --color-purple-950: var(--accent-soft);
+}
+
+:root:not(.dark) {
+  --color-gray-50: #f7f8fb;
+  --color-gray-100: #f1f3f8;
+  --color-gray-200: #e4e7ee;
+  --color-gray-300: #d2d7e2;
+  --color-gray-400: #8a93a5;
+  --color-gray-500: #606a7d;
+  --color-gray-600: #4c5668;
+  --color-gray-700: #2a3040;
+  --color-gray-800: #181b24;
+  --color-gray-900: #11141b;
+  --color-gray-950: #0b0d12;
+  --color-purple-300: color-mix(in srgb, var(--accent) 35%, transparent);
+  --color-purple-800: var(--accent-hover);
+}
+
+:root.dark {
+  --color-purple-600: var(--accent);
+  --color-purple-700: var(--accent-hover);
+  --color-purple-800: var(--accent-hover);
+  --color-red-50: rgba(244, 63, 94, 0.08);
+  --color-red-100: rgba(244, 63, 94, 0.12);
+  --color-red-200: rgba(244, 63, 94, 0.16);
+  --color-red-300: #fda4af;
+  --color-red-400: #fb7185;
+  --color-red-500: #f43f5e;
+  --color-red-600: #e11d48;
+  --color-red-700: #fda4af;
+  --color-red-800: #fecdd3;
+  --color-red-900: rgba(244, 63, 94, 0.2);
+  --color-red-950: rgba(244, 63, 94, 0.24);
+  --color-green-50: rgba(16, 185, 129, 0.08);
+  --color-green-100: rgba(16, 185, 129, 0.12);
+  --color-green-200: rgba(16, 185, 129, 0.16);
+  --color-green-300: #6ee7b7;
+  --color-green-400: #34d399;
+  --color-green-500: #10b981;
+  --color-green-600: #059669;
+  --color-green-700: #6ee7b7;
+  --color-green-800: #a7f3d0;
+  --color-green-900: rgba(16, 185, 129, 0.2);
+  --color-green-950: rgba(16, 185, 129, 0.24);
+  --color-yellow-50: rgba(245, 158, 11, 0.08);
+  --color-yellow-100: rgba(245, 158, 11, 0.12);
+  --color-yellow-200: rgba(245, 158, 11, 0.16);
+  --color-yellow-300: #fcd34d;
+  --color-yellow-400: #fbbf24;
+  --color-yellow-500: #f59e0b;
+  --color-yellow-600: #d97706;
+  --color-yellow-700: #fcd34d;
+  --color-yellow-800: #fde68a;
+  --color-yellow-900: rgba(245, 158, 11, 0.2);
+  --color-yellow-950: rgba(245, 158, 11, 0.24);
+  --color-cyan-50: rgba(6, 182, 212, 0.08);
+  --color-cyan-100: rgba(6, 182, 212, 0.1);
+  --color-cyan-200: rgba(6, 182, 212, 0.14);
+  --color-cyan-300: #67e8f9;
+  --color-cyan-400: #22d3ee;
+  --color-cyan-500: #06b6d4;
+  --color-cyan-600: #0891b2;
+  --color-cyan-700: #67e8f9;
+  --color-cyan-800: #a5f3fc;
+  --color-cyan-900: rgba(6, 182, 212, 0.18);
+  --color-cyan-950: rgba(6, 182, 212, 0.22);
+  --color-blue-50: var(--accent-soft);
+  --color-blue-100: var(--accent-soft);
+  --color-blue-200: var(--accent-soft);
+  --color-blue-300: var(--accent-hover);
+  --color-blue-400: var(--accent-hover);
+  --color-blue-500: var(--accent);
+  --color-blue-600: var(--accent);
+  --color-blue-700: var(--accent);
+  --color-blue-800: var(--accent-hover);
+  --color-blue-900: var(--accent-soft);
+  --color-blue-950: var(--accent-soft);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -609,6 +711,127 @@ h4:hover .heading-anchor::after {
   transition:
     background-color 150ms ease,
     color 150ms ease;
+}
+
+.flow-input input,
+.flow-textarea textarea {
+  border-color: var(--border);
+  border-radius: 0.75rem;
+  background-color: var(--surface-soft);
+  color: var(--text);
+  box-shadow: none;
+}
+
+.flow-input input::placeholder,
+.flow-textarea textarea::placeholder {
+  color: var(--subtle);
+}
+
+.flow-input input:focus,
+.flow-textarea textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.flow-input .pointer-events-none {
+  color: var(--subtle);
+}
+
+.flow-textarea {
+  display: block;
+}
+
+.flow-textarea textarea {
+  display: block;
+  line-height: 1.7;
+}
+
+.flow-accordion > div > div > button {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  padding: 0.9rem 1rem;
+}
+
+.flow-accordion > div > div > button:hover {
+  background: var(--surface-soft);
+}
+
+.flow-accordion > div > div > button > span {
+  width: 100%;
+}
+
+.flow-accordion > div > div > button svg {
+  color: var(--subtle);
+}
+
+.flow-accordion > div > div + div {
+  border: 0;
+  background: transparent;
+  padding: 0 1rem 1rem;
+}
+
+.music-table {
+  background-color: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+.music-table thead th {
+  border-color: var(--border) !important;
+  background-color: var(--surface-soft) !important;
+  color: var(--subtle) !important;
+}
+
+.flow-sidebar [aria-current="page"] svg {
+  color: var(--accent) !important;
+}
+
+.music-range input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 0.3rem;
+  border-radius: 999px;
+  background: var(--border);
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.music-range input[type="range"]::-webkit-slider-runnable-track {
+  height: 0.3rem;
+  border-radius: 999px;
+}
+
+.music-range input[type="range"]::-webkit-slider-thumb {
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-top: -0.225rem;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.music-range input[type="range"]::-moz-range-track {
+  height: 0.3rem;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.music-range input[type="range"]::-moz-range-progress {
+  height: 0.3rem;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.music-range input[type="range"]::-moz-range-thumb {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
 }
 
 @media (max-width: 640px) {

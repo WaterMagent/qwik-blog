@@ -58,7 +58,7 @@ export default component$(() => {
             placeholder="搜索文章标题、摘要或标签…"
             aria-label="搜索文章"
             prefix={<IconSearchOutline class="h-4.5 w-4.5" />}
-            class="w-full"
+            class="flow-input w-full"
           />
         </div>
         <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-4">
@@ -91,7 +91,7 @@ export default component$(() => {
             type="purple"
             size="xs"
             content={String(filtered.value.length)}
-            class="bg-[var(--accent-soft)] font-mono text-sm text-[var(--accent-hover)] dark:bg-[var(--accent-soft)] dark:text-[var(--accent-hover)]"
+            class="mr-0 bg-[var(--accent-soft)] font-mono text-sm text-[var(--accent-hover)] dark:bg-[var(--accent-soft)] dark:text-[var(--accent-hover)]"
           />{" "}
           篇文章
         </span>

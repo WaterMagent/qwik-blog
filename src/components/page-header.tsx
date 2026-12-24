@@ -15,7 +15,7 @@ export const PageHeader = component$<{
           size="xs"
           type="purple"
           content={eyebrow}
-          class="bg-transparent px-0 text-xs font-bold uppercase tracking-[0.24em] text-[var(--accent)] dark:bg-transparent dark:text-[var(--accent)]"
+          class="mr-0 bg-transparent px-0 text-xs font-bold uppercase tracking-[0.24em] text-[var(--accent)] dark:bg-transparent dark:text-[var(--accent)]"
         />
       </div>
       <Heading

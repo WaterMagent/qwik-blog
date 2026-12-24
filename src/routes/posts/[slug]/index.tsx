@@ -60,7 +60,7 @@ export default component$(() => {
               type="purple"
               size="sm"
               content={post.category}
-              class="rounded-lg bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-hover)] dark:bg-[var(--accent-soft)] dark:text-[var(--accent-hover)]"
+              class="mr-0 rounded-lg bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-hover)] dark:bg-[var(--accent-soft)] dark:text-[var(--accent-hover)]"
             />
             {post.featured && (
               <Badge
@@ -68,7 +68,7 @@ export default component$(() => {
                 type="yellow"
                 size="sm"
                 content="FEATURED"
-                class="bg-transparent text-[11px] font-medium tracking-wider text-amber-500 dark:bg-transparent"
+                class="mr-0 bg-transparent text-[11px] font-medium tracking-wider text-amber-500 dark:bg-transparent"
               />
             )}
           </div>
@@ -92,7 +92,7 @@ export default component$(() => {
               size="xs"
               icon={IconClockOutline}
               content={`约 ${post.readingTime} 分钟`}
-              class="bg-transparent px-0 text-xs text-[var(--subtle)] dark:bg-transparent dark:text-[var(--subtle)]"
+              class="mr-0 bg-transparent px-0 text-xs text-[var(--subtle)] dark:bg-transparent dark:text-[var(--subtle)]"
             />
             {post.updated && <span>更新于 {formatDate(post.updated)}</span>}
           </div>

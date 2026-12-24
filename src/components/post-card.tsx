@@ -31,7 +31,7 @@ export const PostCard = component$<PostCardProps>(({ post, index }) => {
               type="purple"
               size="xs"
               content={post.category}
-              class="rounded-md bg-[var(--accent-soft)] px-2.5 py-1 font-medium text-[var(--accent-hover)] dark:bg-[var(--accent-soft)] dark:text-[var(--accent-hover)]"
+              class="mr-0 rounded-md bg-[var(--accent-soft)] px-2.5 py-1 font-medium text-[var(--accent-hover)] dark:bg-[var(--accent-soft)] dark:text-[var(--accent-hover)]"
             />
           </div>
           <span class="flex items-center gap-1.5 text-xs text-[var(--subtle)]">
