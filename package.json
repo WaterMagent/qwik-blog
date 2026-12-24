@@ -10,9 +10,10 @@
   "scripts": {
     "build": "qwik build",
     "build.client": "vite build",
+    "build.server": "qwik check-client src dist && vite build -c adapters/netlify-edge/vite.config.ts",
     "build.preview": "vite build --ssr src/entry.preview.tsx",
     "build.types": "tsc --incremental --noEmit",
-    "deploy": "echo 'Run \"npm run qwik add\" to install a server adapter'",
+    "deploy": "echo 'Push to GitHub and connect the repository in Netlify'",
     "dev": "vite --mode ssr",
     "dev.debug": "node --inspect-brk ./node_modules/vite/bin/vite.js --mode ssr --force",
     "fmt": "prettier --write .",
@@ -28,6 +29,7 @@
     "@builder.io/qwik": "1.20.4",
     "@builder.io/qwik-city": "1.20.4",
     "@eslint/js": "^9",
+    "@netlify/edge-functions": "^5.1.1",
     "@tailwindcss/postcss": "4",
     "@types/mdast": "^4.0.4",
     "@types/node": "20.19.0",
@@ -47,6 +49,7 @@
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/manrope": "^5.3.2",
+    "@netlify/blobs": "^11.1.15",
     "flowbite-qwik": "^1.1.2",
     "github-slugger": "^2.0.0",
     "katex": "^0.19.1",

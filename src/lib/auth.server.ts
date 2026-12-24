@@ -1,5 +1,3 @@
-import { Buffer } from "node:buffer";
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { RequestEventBase } from "@builder.io/qwik-city";
 import type { GitHubUser } from "./comments";
 
@@ -7,6 +5,9 @@ const SESSION_COOKIE = "riemuli_session";
 const STATE_COOKIE = "riemuli_oauth_state";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 const STATE_MAX_AGE = 60 * 10;
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
 
 type AuthEvent = Pick<RequestEventBase, "cookie" | "env" | "url">;
 
@@ -29,6 +30,76 @@ export class AuthConfigError extends Error {
   }
 }
 
+function bytesToBase64Url(bytes: Uint8Array) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+function base64UrlToBytes(value: string) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+function encodeJsonBase64Url(value: unknown) {
+  return bytesToBase64Url(encoder.encode(JSON.stringify(value)));
+}
+
+function decodeJsonBase64Url<T>(value: string): T | null {
+  try {
+    return JSON.parse(decoder.decode(base64UrlToBytes(value))) as T;
+  } catch {
+    return null;
+  }
+}
+
+async function importHmacKey(secret: string) {
+  return crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign", "verify"],
+  );
+}
+
+async function signPayload(payload: string, secret: string) {
+  const key = await importHmacKey(secret);
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    encoder.encode(payload),
+  );
+  return bytesToBase64Url(new Uint8Array(signature));
+}
+
+async function verifySignature(
+  payload: string,
+  signature: string,
+  secret: string,
+) {
+  try {
+    const key = await importHmacKey(secret);
+    return await crypto.subtle.verify(
+      "HMAC",
+      key,
+      base64UrlToBytes(signature),
+      encoder.encode(payload),
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function resolveOAuthConfig(event: AuthEvent): GitHubOAuthConfig {
   const clientId = event.env.get("GITHUB_CLIENT_ID")?.trim();
   const clientSecret = event.env.get("GITHUB_CLIENT_SECRET")?.trim();
@@ -37,8 +108,7 @@ export function resolveOAuthConfig(event: AuthEvent): GitHubOAuthConfig {
       "尚未配置 GitHub 登录，请在 .env 中设置 GITHUB_CLIENT_ID 与 GITHUB_CLIENT_SECRET",
     );
   }
-  const sessionSecret =
-    event.env.get("SESSION_SECRET")?.trim() || clientSecret;
+  const sessionSecret = event.env.get("SESSION_SECRET")?.trim() || clientSecret;
   const redirectUri =
     event.env.get("GITHUB_REDIRECT_URI")?.trim() ||
     new URL("/api/auth/github/callback/", event.url).href;
@@ -62,61 +132,48 @@ function cookieOptions(event: AuthEvent) {
   };
 }
 
-function signPayload(payload: string, secret: string) {
-  return createHmac("sha256", secret).update(payload).digest("base64url");
+async function encodeSession(user: GitHubUser, secret: string) {
+  const payload = encodeJsonBase64Url({
+    ...user,
+    exp: Math.floor(Date.now() / 1000) + SESSION_MAX_AGE,
+  });
+  const signature = await signPayload(payload, secret);
+  return `${payload}.${signature}`;
 }
 
-function encodeSession(user: GitHubUser, secret: string) {
-  const payload = Buffer.from(
-    JSON.stringify({
-      ...user,
-      exp: Math.floor(Date.now() / 1000) + SESSION_MAX_AGE,
-    }),
-    "utf8",
-  ).toString("base64url");
-  return `${payload}.${signPayload(payload, secret)}`;
-}
-
-function decodeSession(token: string, secret: string): GitHubUser | null {
+async function decodeSession(
+  token: string,
+  secret: string,
+): Promise<GitHubUser | null> {
   const separator = token.lastIndexOf(".");
   if (separator <= 0) return null;
   const payload = token.slice(0, separator);
   const signature = token.slice(separator + 1);
-  const expected = signPayload(payload, secret);
-  const signatureBuffer = Buffer.from(signature);
-  const expectedBuffer = Buffer.from(expected);
+  if (!(await verifySignature(payload, signature, secret))) return null;
+
+  const data = decodeJsonBase64Url<Partial<GitHubUser> & { exp?: number }>(
+    payload,
+  );
   if (
-    signatureBuffer.length !== expectedBuffer.length ||
-    !timingSafeEqual(signatureBuffer, expectedBuffer)
+    !data ||
+    typeof data.id !== "number" ||
+    typeof data.login !== "string" ||
+    typeof data.avatarUrl !== "string" ||
+    typeof data.profileUrl !== "string" ||
+    typeof data.exp !== "number" ||
+    data.exp <= Math.floor(Date.now() / 1000)
   ) {
     return null;
   }
-  try {
-    const data = JSON.parse(
-      Buffer.from(payload, "base64url").toString("utf8"),
-    ) as Partial<GitHubUser> & { exp?: number };
-    if (
-      typeof data.id !== "number" ||
-      typeof data.login !== "string" ||
-      typeof data.avatarUrl !== "string" ||
-      typeof data.profileUrl !== "string" ||
-      typeof data.exp !== "number" ||
-      data.exp <= Math.floor(Date.now() / 1000)
-    ) {
-      return null;
-    }
-    return {
-      id: data.id,
-      login: data.login,
-      avatarUrl: data.avatarUrl,
-      profileUrl: data.profileUrl,
-    };
-  } catch {
-    return null;
-  }
+  return {
+    id: data.id,
+    login: data.login,
+    avatarUrl: data.avatarUrl,
+    profileUrl: data.profileUrl,
+  };
 }
 
-export function getSession(event: AuthEvent): GitHubUser | null {
+export async function getSession(event: AuthEvent): Promise<GitHubUser | null> {
   const secret = getSessionSecret(event);
   if (!secret) return null;
   const token = event.cookie.get(SESSION_COOKIE)?.value;
@@ -124,12 +181,12 @@ export function getSession(event: AuthEvent): GitHubUser | null {
   return decodeSession(token, secret);
 }
 
-export function setSessionCookie(
+export async function setSessionCookie(
   event: AuthEvent,
   user: GitHubUser,
   secret: string,
 ) {
-  event.cookie.set(SESSION_COOKIE, encodeSession(user, secret), {
+  event.cookie.set(SESSION_COOKIE, await encodeSession(user, secret), {
     ...cookieOptions(event),
     maxAge: SESSION_MAX_AGE,
   });
@@ -140,7 +197,11 @@ export function clearSessionCookie(event: AuthEvent) {
 }
 
 export function createOAuthState() {
-  return randomBytes(24).toString("hex");
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
+  );
 }
 
 export function safeRedirectPath(value: string | null | undefined) {
@@ -157,10 +218,7 @@ export function safeRedirectPath(value: string | null | undefined) {
 }
 
 export function writeStateCookie(event: AuthEvent, state: OAuthState) {
-  const value = Buffer.from(JSON.stringify(state), "utf8").toString(
-    "base64url",
-  );
-  event.cookie.set(STATE_COOKIE, value, {
+  event.cookie.set(STATE_COOKIE, encodeJsonBase64Url(state), {
     ...cookieOptions(event),
     maxAge: STATE_MAX_AGE,
   });
@@ -169,23 +227,18 @@ export function writeStateCookie(event: AuthEvent, state: OAuthState) {
 export function readStateCookie(event: AuthEvent): OAuthState | null {
   const value = event.cookie.get(STATE_COOKIE)?.value;
   if (!value) return null;
-  try {
-    const parsed = JSON.parse(
-      Buffer.from(value, "base64url").toString("utf8"),
-    ) as Partial<OAuthState>;
-    if (
-      typeof parsed.state !== "string" ||
-      typeof parsed.redirect !== "string"
-    ) {
-      return null;
-    }
-    return {
-      state: parsed.state,
-      redirect: safeRedirectPath(parsed.redirect),
-    };
-  } catch {
+  const parsed = decodeJsonBase64Url<Partial<OAuthState>>(value);
+  if (
+    !parsed ||
+    typeof parsed.state !== "string" ||
+    typeof parsed.redirect !== "string"
+  ) {
     return null;
   }
+  return {
+    state: parsed.state,
+    redirect: safeRedirectPath(parsed.redirect),
+  };
 }
 
 export function clearStateCookie(event: AuthEvent) {

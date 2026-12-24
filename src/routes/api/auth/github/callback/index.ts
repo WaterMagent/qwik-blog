@@ -50,6 +50,6 @@ export const onGet: RequestHandler = async (event) => {
     return;
   }
 
-  setSessionCookie(event, user, config.sessionSecret);
+  await setSessionCookie(event, user, config.sessionSecret);
   throw event.redirect(302, safeRedirectPath(savedState.redirect));
 };

@@ -14,7 +14,11 @@ export const onGet: RequestHandler = async (event) => {
     return;
   }
   try {
-    const entries = await listComments(targetType, event.query.get("targetId"));
+    const entries = await listComments(
+      targetType,
+      event.query.get("targetId"),
+      event.env,
+    );
     event.cacheControl({
       public: false,
       maxAge: 0,
@@ -42,7 +46,7 @@ export const onPost: RequestHandler = async (event) => {
     return;
   }
 
-  const user = getSession(event);
+  const user = await getSession(event);
   if (!user) {
     event.json(401, { error: "请先使用 GitHub 登录" });
     return;
@@ -77,6 +81,7 @@ export const onPost: RequestHandler = async (event) => {
         body,
       },
       user,
+      event.env,
     );
     event.json(201, { comment });
   } catch (error) {

@@ -1,6 +1,4 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { getStore, type Store } from "@netlify/blobs";
 import {
   MAX_COMMENT_LENGTH,
   MAX_REPLY_DEPTH,
@@ -29,17 +27,56 @@ interface CreateCommentInput {
   body: string;
 }
 
-const DEFAULT_DATA_FILE = "data/comments.json";
-
-function dataFile() {
-  return resolve(process.env.COMMENTS_DATA_FILE || DEFAULT_DATA_FILE);
+interface RuntimeEnv {
+  get(key: string): string | undefined;
 }
+
+interface NodeFsPromises {
+  readFile(path: string, encoding: "utf8"): Promise<string>;
+  writeFile(path: string, data: string, encoding: "utf8"): Promise<void>;
+  mkdir(path: string, options: { recursive: boolean }): Promise<unknown>;
+  rename(oldPath: string, newPath: string): Promise<void>;
+}
+
+interface NodePath {
+  resolve(...paths: string[]): string;
+  dirname(path: string): string;
+}
+
+interface NodeModules {
+  fs: NodeFsPromises;
+  path: NodePath;
+}
+
+const DEFAULT_DATA_FILE = "data/comments.json";
+const BLOB_STORE_NAME = "riemuli-comments";
+const BLOB_KEY = "comments";
 
 const shared = globalThis as typeof globalThis & {
   __riemuliCommentsQueue?: Promise<void>;
 };
 
-function withCommentsLock<T>(task: () => Promise<T>): Promise<T> {
+let nodeModulesPromise: Promise<NodeModules> | undefined;
+
+function loadNodeModules() {
+  if (!nodeModulesPromise) {
+    nodeModulesPromise = (async () => {
+      const fsSpecifier = "node:fs/promises";
+      const pathSpecifier = "node:path";
+      const [fs, path] = await Promise.all([
+        import(/* @vite-ignore */ fsSpecifier),
+        import(/* @vite-ignore */ pathSpecifier),
+      ]);
+      return { fs: fs as NodeFsPromises, path: path as NodePath };
+    })().catch((error) => {
+      nodeModulesPromise = undefined;
+      throw error;
+    });
+  }
+  return nodeModulesPromise;
+}
+
+function withFileLock<T>(task: () => Promise<T>): Promise<T> {
   const previous = shared.__riemuliCommentsQueue ?? Promise.resolve();
   const current = previous.then(task, task);
   shared.__riemuliCommentsQueue = current.then(
@@ -47,6 +84,16 @@ function withCommentsLock<T>(task: () => Promise<T>): Promise<T> {
     () => undefined,
   );
   return current;
+}
+
+function useNetlifyBlobs(env: RuntimeEnv) {
+  const runtime = globalThis as { Deno?: unknown; Netlify?: unknown };
+  return (
+    Boolean(env.get("NETLIFY_BLOBS_CONTEXT")) ||
+    env.get("NETLIFY") === "true" ||
+    typeof runtime.Deno !== "undefined" ||
+    Boolean(runtime.Netlify)
+  );
 }
 
 function isCommentEntry(value: unknown): value is CommentEntry {
@@ -68,29 +115,6 @@ function isCommentEntry(value: unknown): value is CommentEntry {
   );
 }
 
-async function readEntries(): Promise<CommentEntry[]> {
-  try {
-    const raw = await readFile(dataFile(), "utf8");
-    if (!raw.trim()) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      throw new Error("评论数据文件格式无效");
-    }
-    return parsed.filter(isCommentEntry);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw error;
-  }
-}
-
-async function writeEntries(entries: CommentEntry[]) {
-  const file = dataFile();
-  await mkdir(dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  await writeFile(temp, `${JSON.stringify(entries, null, 2)}\n`, "utf8");
-  await rename(temp, file);
-}
-
 function resolveTargetId(
   targetType: CommentTargetType,
   rawTargetId: string | null,
@@ -102,20 +126,6 @@ function resolveTargetId(
     }
   }
   return targetId;
-}
-
-export async function listComments(
-  targetType: CommentTargetType,
-  rawTargetId: string | null,
-): Promise<CommentEntry[]> {
-  const targetId = resolveTargetId(targetType, rawTargetId);
-  return withCommentsLock(async () => {
-    const entries = await readEntries();
-    return entries.filter(
-      (entry) =>
-        entry.targetType === targetType && entry.targetId === targetId,
-    );
-  });
 }
 
 function sanitizeBody(raw: string) {
@@ -138,50 +148,173 @@ function toAuthor(user: GitHubUser): CommentAuthor {
   };
 }
 
+function buildEntry(
+  entries: CommentEntry[],
+  input: CreateCommentInput,
+  user: GitHubUser,
+  targetId: string,
+  body: string,
+): CommentEntry {
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  const parentId = input.parentId?.trim() || null;
+  let parent: CommentEntry | undefined;
+
+  if (parentId) {
+    parent = byId.get(parentId);
+    if (
+      !parent ||
+      parent.targetType !== input.targetType ||
+      parent.targetId !== targetId
+    ) {
+      throw new CommentError(400, "要回复的留言不存在");
+    }
+    let depth = 0;
+    let cursor: CommentEntry | undefined = parent;
+    while (cursor) {
+      depth += 1;
+      cursor = cursor.parentId ? byId.get(cursor.parentId) : undefined;
+      if (depth >= MAX_REPLY_DEPTH) {
+        throw new CommentError(400, "回复层级过深，请回复更靠前的留言");
+      }
+    }
+  }
+
+  return {
+    id: crypto.randomUUID(),
+    targetType: input.targetType,
+    targetId,
+    parentId: parent?.id ?? null,
+    author: toAuthor(user),
+    body,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+async function readFileEntries(
+  modules: NodeModules,
+  file: string,
+): Promise<CommentEntry[]> {
+  try {
+    const raw = await modules.fs.readFile(file, "utf8");
+    if (!raw.trim()) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      throw new Error("评论数据文件格式无效");
+    }
+    return parsed.filter(isCommentEntry);
+  } catch (error) {
+    if ((error as { code?: string }).code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+async function writeFileEntries(
+  modules: NodeModules,
+  file: string,
+  entries: CommentEntry[],
+) {
+  await modules.fs.mkdir(modules.path.dirname(file), { recursive: true });
+  const temp = `${file}.${Date.now()}.${crypto.randomUUID()}.tmp`;
+  await modules.fs.writeFile(
+    temp,
+    `${JSON.stringify(entries, null, 2)}\n`,
+    "utf8",
+  );
+  await modules.fs.rename(temp, file);
+}
+
+async function getFileContext(env: RuntimeEnv) {
+  const modules = await loadNodeModules();
+  const file = modules.path.resolve(
+    env.get("COMMENTS_DATA_FILE") || DEFAULT_DATA_FILE,
+  );
+  return { modules, file };
+}
+
+async function listBlobEntries(
+  store: Store,
+): Promise<{ entries: CommentEntry[]; etag?: string; exists: boolean }> {
+  const result = await store.getWithMetadata(BLOB_KEY, {
+    type: "json",
+    consistency: "strong",
+  });
+  if (!result) return { entries: [], exists: false };
+  const data: unknown = result.data;
+  return {
+    entries: Array.isArray(data) ? data.filter(isCommentEntry) : [],
+    etag: result.etag,
+    exists: true,
+  };
+}
+
+async function updateBlobEntries<T>(
+  store: Store,
+  mutate: (entries: CommentEntry[]) => { entries: CommentEntry[]; result: T },
+): Promise<T> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const current = await listBlobEntries(store);
+    const { entries, result } = mutate(current.entries);
+    const options = current.exists
+      ? current.etag
+        ? { onlyIfMatch: current.etag }
+        : {}
+      : { onlyIfNew: true };
+    const write = await store.setJSON(BLOB_KEY, entries, options);
+    if (write.modified) return result;
+  }
+  throw new CommentError(503, "留言正忙，请稍后再试");
+}
+
+export async function listComments(
+  targetType: CommentTargetType,
+  rawTargetId: string | null,
+  env: RuntimeEnv,
+): Promise<CommentEntry[]> {
+  const targetId = resolveTargetId(targetType, rawTargetId);
+  const matches = (entry: CommentEntry) =>
+    entry.targetType === targetType && entry.targetId === targetId;
+
+  if (useNetlifyBlobs(env)) {
+    const store = getStore({
+      name: BLOB_STORE_NAME,
+      consistency: "strong",
+    });
+    const { entries } = await listBlobEntries(store);
+    return entries.filter(matches);
+  }
+
+  const { modules, file } = await getFileContext(env);
+  return withFileLock(async () => {
+    const entries = await readFileEntries(modules, file);
+    return entries.filter(matches);
+  });
+}
+
 export async function createComment(
   input: CreateCommentInput,
   user: GitHubUser,
+  env: RuntimeEnv,
 ): Promise<CommentEntry> {
   const body = sanitizeBody(input.body);
   const targetId = resolveTargetId(input.targetType, input.targetId);
-  const parentId = input.parentId?.trim() || null;
 
-  return withCommentsLock(async () => {
-    const entries = await readEntries();
-    const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  if (useNetlifyBlobs(env)) {
+    const store = getStore({
+      name: BLOB_STORE_NAME,
+      consistency: "strong",
+    });
+    return updateBlobEntries(store, (entries) => {
+      const entry = buildEntry(entries, input, user, targetId, body);
+      return { entries: [...entries, entry], result: entry };
+    });
+  }
 
-    let parent: CommentEntry | undefined;
-    if (parentId) {
-      parent = byId.get(parentId);
-      if (
-        !parent ||
-        parent.targetType !== input.targetType ||
-        parent.targetId !== targetId
-      ) {
-        throw new CommentError(400, "要回复的留言不存在");
-      }
-      let depth = 0;
-      let cursor: CommentEntry | undefined = parent;
-      while (cursor) {
-        depth += 1;
-        cursor = cursor.parentId ? byId.get(cursor.parentId) : undefined;
-        if (depth >= MAX_REPLY_DEPTH) {
-          throw new CommentError(400, "回复层级过深，请回复更靠前的留言");
-        }
-      }
-    }
-
-    const entry: CommentEntry = {
-      id: randomUUID(),
-      targetType: input.targetType,
-      targetId,
-      parentId: parent?.id ?? null,
-      author: toAuthor(user),
-      body,
-      createdAt: new Date().toISOString(),
-    };
+  const { modules, file } = await getFileContext(env);
+  return withFileLock(async () => {
+    const entries = await readFileEntries(modules, file);
+    const entry = buildEntry(entries, input, user, targetId, body);
     entries.push(entry);
-    await writeEntries(entries);
+    await writeFileEntries(modules, file, entries);
     return entry;
   });
 }
